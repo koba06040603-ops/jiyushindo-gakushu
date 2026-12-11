@@ -14004,7 +14004,7 @@ function initVisualWidgets(force) {
   
   if (!container) return
   
-  // ★ Nano Banana 2 で問題連動型の図解を動的生成
+  // ★ Nano Banana 3 で問題連動型の図解を動的生成
   // 固定テンプレートではなく、NB2が問題内容を理解して最適な図解を設計
   container.innerHTML = `
     <div style="background:linear-gradient(135deg,#F5F3FF,#FDF2F8);border:2px solid #C4B5FD;border-radius:16px;padding:12px;margin-bottom:8px;">
@@ -14015,7 +14015,7 @@ function initVisualWidgets(force) {
       <div id="nb2-widget-body-${cardId}">
         <div id="nb2-visual-${cardId}" style="background:white;border:2px dashed #DDD6FE;border-radius:12px;padding:20px;text-align:center;">
           <div style="display:inline-block;width:40px;height:40px;border:3px solid #7C3AED;border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:10px;"></div>
-          <p style="font-size:1rem;font-weight:bold;color:#7C3AED;">&#x1F9E0; Nano Banana 2 が図解を設計中...</p>
+          <p style="font-size:1rem;font-weight:bold;color:#7C3AED;">&#x1F9E0; Nano Banana 3 が図解を設計中...</p>
           <p style="font-size:0.8rem;color:#9CA3AF;margin-top:4px;">問題に合った視覚教材を生成しています（10〜20秒）</p>
         </div>
         <div id="nb2-visual-toolbar-${cardId}" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px;"></div>
@@ -14311,7 +14311,7 @@ function initVisualWidgets(force) {
       area.innerHTML = `<div style="text-align:center;padding:14px;">
         <img src="${data.illustration_url}" alt="NB2図解" onclick="window._expandSongImage && window._expandSongImage(this.src)" style="width:100%;max-width:600px;border-radius:16px;border:3px solid #DDD6FE;box-shadow:0 6px 24px rgba(124,58,237,0.2);cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" />
         <p style="font-size:0.65rem;color:#9CA3AF;margin-top:4px;">クリックで拡大</p>
-        <p style="font-size:0.7rem;color:#9CA3AF;margin-top:6px;">Nano Banana 2（${((data.generation_time_ms||0)/1000).toFixed(1)}秒）</p>
+        <p style="font-size:0.7rem;color:#9CA3AF;margin-top:6px;">Nano Banana 3（${((data.generation_time_ms||0)/1000).toFixed(1)}秒）</p>
       </div>`
     } else {
       area.innerHTML = `<div style="padding:14px;text-align:center;background:#FEF3C7;border-radius:14px;border:1px solid #FDE68A;">
@@ -18384,7 +18384,11 @@ async function gradeAnswer(correctAnswer, answerKeywords) {
   // 英語判定: 正解がアルファベット主体（英語の文）かどうか
   const isEnglishAnswer = /^[a-z0-9\s.,!?'";\-:()]+$/i.test(correctAnswer.trim())
   
+  // 正解の別表記（大韓民国＝韓国、中華人民共和国＝中国）
+  const ANSWER_ALIASES = { '大韓民国': ['韓国'], '中華人民共和国': ['中国'] }
+  const aliasAccepted = (ANSWER_ALIASES[correctAnswer.trim()] || []).some(a => normalizedStudent === normalize(a))
   const isCorrect = (() => {
+    if (aliasAccepted) return true
     // 英語の場合は厳密判定（単語の意味が違うと不正解にする）
     if (isEnglishAnswer) {
       // 完全一致
@@ -44325,7 +44329,7 @@ async function executeLearningMusicGenerate(cardId) {
   resultDiv.innerHTML = `
     <div style="text-align:center;padding:20px;background:linear-gradient(135deg,#ECFDF5,#EFF6FF);border-radius:14px;border:2px solid #A7F3D0;">
       <div style="display:inline-block;width:40px;height:40px;border:3px solid #10B981;border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:10px;"></div>
-      <p style="font-size:0.9rem;font-weight:bold;color:#065F46;">🎵 Nano Banana 2 が学習ソングを作曲中...</p>
+      <p style="font-size:0.9rem;font-weight:bold;color:#065F46;">🎵 Nano Banana 3 が学習ソングを作曲中...</p>
       <p style="font-size:0.75rem;color:#6B7280;margin-top:4px;">歌詞・ジャケット画像を生成しています（15〜40秒）</p>
     </div>`
   
@@ -48933,7 +48937,7 @@ async function generateMusicDemo() {
   resultDiv.innerHTML = `
     <div class="text-center py-8" style="background:linear-gradient(135deg,#F5F3FF,#FDF2F8);border-radius:14px;padding:24px;">
       <div style="display:inline-block;width:48px;height:48px;border:4px solid #7C3AED;border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:12px;"></div>
-      <p style="font-size:1.1rem;font-weight:bold;color:#7C3AED;">🧠 Nano Banana 2 が学習ソングを作曲中...</p>
+      <p style="font-size:1.1rem;font-weight:bold;color:#7C3AED;">🧠 Nano Banana 3 が学習ソングを作曲中...</p>
       <p style="font-size:0.8rem;color:#8B5CF6;margin-top:6px;">歌詞・メロディ構成・ジャケット画像を生成中（15〜30秒）</p>
       <div style="margin-top:12px;height:4px;background:#E5E7EB;border-radius:2px;overflow:hidden;max-width:300px;margin-left:auto;margin-right:auto;">
         <div style="height:100%;background:linear-gradient(90deg,#7C3AED,#EC4899,#F59E0B);width:40%;animation:progressBar 2s ease-in-out infinite;border-radius:2px;"></div>
@@ -48972,7 +48976,7 @@ async function generateMusicDemo() {
           <div><strong style="color:white;font-size:1.1rem;">${sd.song_title || '学習ソング'}</strong>
           <p style="font-size:0.75rem;color:rgba(255,255,255,0.85);margin-top:2px;">${sd.genre || 'ポップ'} • ${sd.tempo_bpm || 120}BPM${sd.key ? ' • ' + sd.key : ''}</p></div>
         </div>
-        <span style="color:rgba(255,255,255,0.7);font-size:0.7rem;text-align:right;">Nano Banana 2<br>${((data.generation_time_ms||0)/1000).toFixed(1)}秒</span>
+        <span style="color:rgba(255,255,255,0.7);font-size:0.7rem;text-align:right;">Nano Banana 3<br>${((data.generation_time_ms||0)/1000).toFixed(1)}秒</span>
       </div>`
       
       html += `<div style="padding:16px;">`

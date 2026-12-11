@@ -174,8 +174,10 @@ const GEMINI_MODEL_LITE_FALLBACK = 'gemini-3.1-flash-lite' // 軽量系フォー
 // 【マルチモーダル】
 // 注: gemini-omni-flash 系は generateContent 非対応（"This model only supports
 //     Interactions API"）。本システムは generateContent のみを使うため定数を廃止した。
-const GEMINI_MODEL_IMAGE = 'gemini-3.1-flash-image'              // 画像生成プライマリ（GA版）
-const GEMINI_MODEL_IMAGE_FALLBACK = 'gemini-3.1-flash-image-preview' // 画像生成フォールバック（preview）
+// 2026-12 更新: Nano Banana 3（gemini-nano-banana-3, Stable）を画像生成プライマリに変更。
+//   疎通確認 2026-12-11: generateContent で HTTP 200・画像出力を確認済み。
+const GEMINI_MODEL_IMAGE = 'gemini-nano-banana-3'                // 画像生成プライマリ（Nano Banana 3）
+const GEMINI_MODEL_IMAGE_FALLBACK = 'gemini-3.1-flash-image'     // 画像生成フォールバック（旧プライマリ・GA版）
 const GEMINI_MODEL_IMAGE_PRO = 'gemini-3-pro-image'              // 高品質図版（GA版）
 const GEMINI_MODEL_IMAGE_LEGACY = 'gemini-2.5-flash-image'       // 画像生成 最終フォールバック（旧世代）
 // ⚠️ 2026-09 実測: gemini-2.5-flash-image は日本語が崩壊する（「おはじき」→「おぼぎき」等）。
@@ -12244,7 +12246,7 @@ app.get('/guide/:curriculumId', async (c) => {
   }
 
   // === ★ ストーリーブック画像の非同期生成 ===
-  // Gemini 3.1 Nano Banana 2 で絵本風イラストを生成
+  // Nano Banana 3 で絵本風イラストを生成
   // 生成中はアニメーション付きプレースホルダーを表示し、完了後に差し替え
   function generateStorybookImage(page) {
     var c = ALL_CARDS[page];
@@ -12447,13 +12449,13 @@ app.get('/guide/:curriculumId', async (c) => {
     resultArea.innerHTML = 
       '<div style="background:linear-gradient(135deg,#F5F3FF,#FDF2F8);border:2px solid #C4B5FD;border-radius:14px;padding:18px;text-align:center;margin-top:10px;">' +
       '<div style="font-size:2rem;margin-bottom:8px;animation:float 2s ease-in-out infinite;">🎵</div>' +
-      '<p style="font-size:0.9rem;font-weight:bold;color:#7C3AED;">🧠 Nano Banana 2 が学習ソングを作曲中...</p>' +
+      '<p style="font-size:0.9rem;font-weight:bold;color:#7C3AED;">🧠 Nano Banana 3 が学習ソングを作曲中...</p>' +
       '<p style="font-size:0.75rem;color:#8B5CF6;margin-top:4px;">歌詞・メロディ構成・ジャケット画像をAIが生成しています（10〜20秒）</p>' +
       '<div style="margin-top:10px;height:4px;background:#E5E7EB;border-radius:2px;overflow:hidden;">' +
       '<div style="height:100%;background:linear-gradient(90deg,#7C3AED,#EC4899,#F59E0B);width:40%;animation:progressBar 2s ease-in-out infinite;border-radius:2px;"></div></div>' +
       '</div>';
 
-    // Nano Banana 2 音楽生成API呼び出し
+    // Nano Banana 3 音楽生成API呼び出し
     fetch('/api/ai/generate-nb2-music', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -12479,7 +12481,7 @@ app.get('/guide/:curriculumId', async (c) => {
         html += '<div style="display:flex;align-items:center;gap:8px;"><span style="font-size:1.5rem;">🎵</span>';
         html += '<div><strong style="color:white;font-size:1rem;">' + (sd.song_title || '学習ソング') + '</strong>';
         html += '<p style="font-size:0.7rem;color:rgba(255,255,255,0.85);margin-top:1px;">' + (sd.genre || 'ポップ') + ' • ' + (sd.tempo_bpm || 120) + 'BPM' + (sd.key ? ' • ' + sd.key : '') + '</p></div></div>';
-        html += '<span style="color:rgba(255,255,255,0.7);font-size:0.65rem;">Nano Banana 2<br>' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒</span></div>';
+        html += '<span style="color:rgba(255,255,255,0.7);font-size:0.65rem;">Nano Banana 3<br>' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒</span></div>';
 
         // ジャケット画像（NB2が同時生成）
         if (data.cover_image_url) {
@@ -12617,7 +12619,7 @@ app.get('/guide/:curriculumId', async (c) => {
   }
 
   // ========================================
-  // ★ 学習ソング イメージ画像生成（Nano Banana 2）
+  // ★ 学習ソング イメージ画像生成（Nano Banana 3）
   // ========================================
   function generateSongImage(page) {
     var card = ALL_CARDS[page];
@@ -12627,7 +12629,7 @@ app.get('/guide/:curriculumId', async (c) => {
     if (!area) return;
     
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i>画像生成中...'; }
-    area.innerHTML = '<div style="padding:12px;text-align:center;background:#FDF2F8;border-radius:10px;"><i class="fas fa-palette" style="font-size:1.5rem;color:#EC4899;margin-bottom:6px;display:block;animation:float 2s ease-in-out infinite;"></i><p style="font-size:0.8rem;color:#BE185D;">Nano Banana 2で画像を描いています...(10〜30秒)</p></div>';
+    area.innerHTML = '<div style="padding:12px;text-align:center;background:#FDF2F8;border-radius:10px;"><i class="fas fa-palette" style="font-size:1.5rem;color:#EC4899;margin-bottom:6px;display:block;animation:float 2s ease-in-out infinite;"></i><p style="font-size:0.8rem;color:#BE185D;">Nano Banana 3で画像を描いています...(10〜30秒)</p></div>';
     
     var introData = card._introData || {};
     var songTitle = introData.learning_song_idea || card.card_title || '';
@@ -12653,7 +12655,7 @@ app.get('/guide/:curriculumId', async (c) => {
       if (data.success && data.image_url) {
         area.innerHTML = '<div style="text-align:center;">' +
           '<img src="' + data.image_url + '" alt="ソングイメージ" onclick="window._expandSongImage&&window._expandSongImage(this.src)" style="width:100%;max-width:600px;height:auto;border-radius:16px;border:3px solid #DDD6FE;box-shadow:0 6px 24px rgba(124,58,237,0.2);cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform=&quot;scale(1.02)&quot;" onmouseout="this.style.transform=&quot;scale(1)&quot;" />' +
-          '<p style="font-size:0.7rem;color:#8B5CF6;margin-top:4px;">' + (data.model || 'Nano Banana 2') + '（' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒）</p>' +
+          '<p style="font-size:0.7rem;color:#8B5CF6;margin-top:4px;">' + (data.model || 'Nano Banana 3') + '（' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒）</p>' +
           '<button onclick="generateSongImage(' + page + ')" style="margin-top:4px;background:#EC4899;color:white;border:none;padding:5px 12px;border-radius:8px;font-size:0.75rem;font-weight:bold;cursor:pointer;">🔄 別のイメージ</button></div>';
       } else {
         area.innerHTML = '<p style="font-size:0.75rem;color:#EF4444;text-align:center;">画像生成失敗 <button onclick="generateSongImage(' + page + ')" style="color:#3B82F6;text-decoration:underline;border:none;background:none;cursor:pointer;">再試行</button></p>';
@@ -13070,7 +13072,7 @@ app.get('/guide/:curriculumId', async (c) => {
       html += '<button onclick="generateTactileDiagram(' + currentPage + ')" style="display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,#F59E0B,#D97706);color:white;border:none;padding:8px 16px;border-radius:10px;font-size:0.78rem;font-weight:bold;cursor:pointer;box-shadow:0 2px 8px rgba(245,158,11,0.3);">';
       html += '<i class="fas fa-image"></i>AIにやり方の図を描いてもらう</button>';
       html += '</div>';
-      html += '<div style="margin:12px 0 4px;padding:6px 12px;background:linear-gradient(135deg,#7C3AED,#EC4899);border-radius:10px;text-align:center;box-shadow:0 2px 6px rgba(124,58,237,0.25);"><span style="font-size:0.72rem;font-weight:bold;color:white;">🤖 ⬇ NB2（Nano Banana 2）自動生成ゾーン ⬇</span></div>';
+      html += '<div style="margin:12px 0 4px;padding:6px 12px;background:linear-gradient(135deg,#7C3AED,#EC4899);border-radius:10px;text-align:center;box-shadow:0 2px 6px rgba(124,58,237,0.25);"><span style="font-size:0.72rem;font-weight:bold;color:white;">🤖 ⬇ NB2（Nano Banana 3）自動生成ゾーン ⬇</span></div>';
       html += '<div id="tactile-guide-' + currentPage + '" style="background:white;border-radius:10px;border:2px solid #C4B5FD;min-height:100px;padding:8px;"></div>';
       html += '</div>';
     }
@@ -14738,7 +14740,10 @@ app.get('/guide/:curriculumId', async (c) => {
       kwResult.match = kwResult.matched.length >= kwResult.required;
     }
     
-    var isCorrect = exact || numMatch || kwResult.match || fracMatch || decMatch || openEndedMatch;
+    // 正解の別表記（大韓民国＝韓国、中華人民共和国＝中国）
+    var ALIAS_OK = { '大韓民国': ['韓国'], '中華人民共和国': ['中国'] };
+    var aliasMatch = (ALIAS_OK[correctAnswer.trim()] || []).some(function(a) { return ns === norm(a); });
+    var isCorrect = exact || numMatch || kwResult.match || fracMatch || decMatch || openEndedMatch || aliasMatch;
     
     resultDiv.style.display = 'block';
     
@@ -15970,7 +15975,7 @@ app.get('/guide/:curriculumId', async (c) => {
         '<div style="text-align:center;margin-top:8px;"><button onclick="regenerateTactileWidget(' + page + ')" style="background:linear-gradient(135deg,#7C3AED,#EC4899);color:white;border:none;padding:8px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.8rem;box-shadow:0 2px 6px rgba(124,58,237,0.3);">🧠 操作できる教材を作る（PC版・押したときだけAIを呼びます）</button></div>';
       return;
     }
-    // === Nano Banana 2 動的ウィジェット生成 ===
+    // === Nano Banana 3 動的ウィジェット生成 ===
     // 問題内容に応じてNB2がインタラクティブHTML/SVGを動的に設計
     var mm = card._mm || {};
     var tactile = tactileText || mm.tactile_activity || '';
@@ -15988,7 +15993,7 @@ app.get('/guide/:curriculumId', async (c) => {
       '<div id="nb2-widget-' + page + '">' +
       '<div style="padding:16px;text-align:center;background:linear-gradient(135deg,#FDF2F8,#EEF2FF);border-radius:14px;border:2px dashed #DDD6FE;">' +
       '<div style="display:inline-block;width:36px;height:36px;border:3px solid #EC4899;border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:8px;"></div>' +
-      '<p style="font-size:0.9rem;font-weight:bold;color:#7C3AED;">🧠 Nano Banana 2 がウィジェットを設計中...</p>' +
+      '<p style="font-size:0.9rem;font-weight:bold;color:#7C3AED;">🧠 Nano Banana 3 がウィジェットを設計中...</p>' +
       '<p style="font-size:0.75rem;color:#9CA3AF;margin-top:4px;">問題に最適なインタラクティブ教材を生成しています（10〜20秒）</p>' +
       '</div></div>' +
       '<div id="nb2-img-video-area-' + page + '"></div>';
@@ -16092,14 +16097,14 @@ app.get('/guide/:curriculumId', async (c) => {
         if (data.illustration_url) {
           widgetArea.innerHTML += '<div style="margin-top:10px;text-align:center;">' +
             '<img src="' + data.illustration_url + '" alt="NB2イラスト" onclick="window._expandSongImage&&window._expandSongImage(this.src)" style="width:100%;max-width:600px;height:auto;border-radius:16px;border:3px solid #DDD6FE;box-shadow:0 6px 24px rgba(124,58,237,0.2);cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform=&quot;scale(1.02)&quot;" onmouseout="this.style.transform=&quot;scale(1)&quot;" />' +
-            '<p style="font-size:0.65rem;color:#9CA3AF;margin-top:4px;">🎨 Nano Banana 2 生成イラスト</p></div>';
+            '<p style="font-size:0.65rem;color:#9CA3AF;margin-top:4px;">🎨 Nano Banana 3 生成イラスト</p></div>';
         }
       } else if (data.success && data.illustration_url) {
         // HTMLなし、画像のみ
         widgetArea.innerHTML = '<div style="text-align:center;padding:12px;">' +
           '<p style="font-size:0.85rem;color:#6B7280;margin-bottom:8px;"><i class="fas fa-hand-pointer" style="margin-right:4px;"></i>' + (tactile || 'やってみよう') + '</p>' +
           '<img src="' + data.illustration_url + '" alt="NB2教材" onclick="window._expandSongImage&&window._expandSongImage(this.src)" style="width:100%;max-width:600px;height:auto;border-radius:16px;border:3px solid #DDD6FE;box-shadow:0 6px 24px rgba(124,58,237,0.2);cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform=&quot;scale(1.02)&quot;" onmouseout="this.style.transform=&quot;scale(1)&quot;" />' +
-          '<p style="font-size:0.65rem;color:#9CA3AF;margin-top:4px;">Nano Banana 2（' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒）</p></div>';
+          '<p style="font-size:0.65rem;color:#9CA3AF;margin-top:4px;">Nano Banana 3（' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒）</p></div>';
       } else {
         // フォールバック: テキスト表示
         widgetArea.innerHTML = '<div style="padding:14px;text-align:center;background:#FEF3C7;border-radius:12px;border:1px solid #FDE68A;">' +
@@ -16190,7 +16195,7 @@ app.get('/guide/:curriculumId', async (c) => {
           .replace(/<input[^>]*(image_url|img_src|edit_target)[^>]*\\/?>\\s*/gi, '');
         widgetArea.innerHTML = '<div style="background:white;border-radius:14px;border:2px solid #F59E0B;overflow:hidden;box-shadow:0 2px 8px rgba(245,158,11,0.15);">' +
           '<div style="background:linear-gradient(135deg,#F59E0B,#D97706);padding:6px 14px;display:flex;align-items:center;justify-content:space-between;">' +
-          '<span style="color:white;font-size:0.75rem;font-weight:bold;"><i class="fas fa-edit" style="margin-right:4px;"></i>修正版 by Nano Banana 2</span>' +
+          '<span style="color:white;font-size:0.75rem;font-weight:bold;"><i class="fas fa-edit" style="margin-right:4px;"></i>修正版 by Nano Banana 3</span>' +
           '<span style="color:rgba(255,255,255,0.8);font-size:0.65rem;">' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒</span>' +
           '</div>' +
           '<div style="padding:12px;">' + safeHtml + '</div></div>';
@@ -16331,7 +16336,7 @@ app.get('/guide/:curriculumId', async (c) => {
     }
   }
 
-  // === AI画像生成（Nano Banana 2）===
+  // === AI画像生成（Nano Banana 3）===
   function requestAIImage(page) {
     var card = ALL_CARDS[page];
     if (!card) return;
@@ -16340,7 +16345,7 @@ app.get('/guide/:curriculumId', async (c) => {
     if (!area) return;
     
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right:6px;"></i>画像生成中...'; }
-    area.innerHTML = '<div style="padding:16px;text-align:center;background:#FDF2F8;border-radius:12px;"><i class="fas fa-palette" style="font-size:2rem;color:#EC4899;margin-bottom:8px;display:block;"></i><p style="font-size:0.85rem;color:#BE185D;font-weight:bold;">Nano Banana 2でAI画像を生成中...<br><span style="font-weight:normal;font-size:0.75rem;">10〜30秒ほどかかります</span></p></div>';
+    area.innerHTML = '<div style="padding:16px;text-align:center;background:#FDF2F8;border-radius:12px;"><i class="fas fa-palette" style="font-size:2rem;color:#EC4899;margin-bottom:8px;display:block;"></i><p style="font-size:0.85rem;color:#BE185D;font-weight:bold;">Nano Banana 3でAI画像を生成中...<br><span style="font-weight:normal;font-size:0.75rem;">10〜30秒ほどかかります</span></p></div>';
     
     var mm = card._mm || {};
     var tactileText = mm.tactile_activity || '';
@@ -16367,7 +16372,7 @@ app.get('/guide/:curriculumId', async (c) => {
       if (data.success && data.image_url) {
         area.innerHTML = '<div style="text-align:center;margin-top:8px;">' +
           '<img src="' + data.image_url + '" alt="AI生成画像" style="max-width:100%;border-radius:12px;border:2px solid #E5E7EB;box-shadow:0 2px 8px rgba(0,0,0,0.1);" />' +
-          '<p style="font-size:0.75rem;color:#6B7280;margin-top:6px;"><i class="fas fa-robot" style="margin-right:4px;"></i>' + (data.model || 'Nano Banana 2') + '（' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒）</p>' +
+          '<p style="font-size:0.75rem;color:#6B7280;margin-top:6px;"><i class="fas fa-robot" style="margin-right:4px;"></i>' + (data.model || 'Nano Banana 3') + '（' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒）</p>' +
           '<button onclick="requestAIImage(' + page + ')" style="margin-top:6px;background:#EC4899;color:white;border:none;padding:6px 14px;border-radius:8px;font-size:0.8rem;font-weight:bold;cursor:pointer;">🔄 再生成</button>' +
           '</div>';
       } else if (data.success && data.type === 'suggestion') {
@@ -18793,6 +18798,7 @@ ${edit_instruction}
 
 【★★★ 絶対禁止事項（違反したら即座に再生成）★★★】
 - 例題の答え(example_answer)に「${mainAnswer}」を絶対に使わないこと。1文字も含まないこと。
+- ★★★「北アメリカ」「北米」という言葉は例題の問題文・解き方・答えに絶対に使わないこと（違反は即再生成）。アメリカ大陸の国は「アメリカ合衆国」などの国名で書くこと ★★★
 - 例題の解き方(example_solution)のテキストに「${mainAnswer}」という文字列を絶対に含めないこと。
 - 例題の問題文(example_problem)で本問題と同じことを聞かないこと。問い方を変えるだけもNG。
 - ★★★ 例題の答えとして使ってはいけない語（本題の関連語・言い換え・上位下位語）★★★
@@ -18995,6 +19001,14 @@ ${candidateBlock}
     if (isSameResult) {
       console.warn(`🔧 例題修正失敗[same-answer]: AIが同じ答えを返した (${resultAnswer} ≈ ${mainAnswer}) / 問題=「${(result.example_problem||'').slice(0,100)}」`)
       return c.json({ success: false, error: 'AI returned same answer' })
+    }
+
+    // 禁止語チェック（「北アメリカ」「北米」は例題に使わない。プロンプトだけでは守られなかったため機械的に検査）
+    const bannedExampleTerms = ['北アメリカ', '北米']
+    const exampleTextAll = `${result.example_problem || ''} ${result.example_solution || ''} ${result.example_answer || ''}`
+    if (bannedExampleTerms.some(t => exampleTextAll.includes(t))) {
+      console.warn(`🔧 例題修正失敗[banned-term]: 禁止語を含む → ${(result.example_problem || '').slice(0, 100)}`)
+      return c.json({ success: false, error: 'banned term in example (北アメリカ/北米)' })
     }
 
     // ★ 候補リストがある場合、AIが候補リスト外の語を返していたら警告（同類語の混入を検出）
@@ -19744,6 +19758,7 @@ ${textbookSection}${customInfo}${mikataSection}${proportionSection}
   - 全く別のテーマの問題は絶対禁止。例：本問題「フィヨルド」→例題「コンビナートとは？」→これはNG！
   - 児童がその学年で習わない専門用語を答えにしないこと（例：「氷河地形」「堆積作用」などはNG）
   - 「例題を解けば本問題も解ける」という流れになるように設計すること。
+  - 「北アメリカ」「北米」という言葉は例題の問題文・解き方・答えに使わないこと（アメリカ大陸の国は「アメリカ合衆国」などの国名で書く）。
 
 【超重要：正誤判定が明確な問題設計】
 - 各カードには必ず1つの明確な問いだけを含めること（これが最優先ルール）
@@ -29733,7 +29748,7 @@ ${cardAnswer ? `5. ★★★「${cardAnswer}」を図の中に絶対に書かな
 6. ★重要★ 選択肢（①②③ や ア・イ・ウ など）を画像内に描かないこと。選択肢は問題文のテキストとして表示するものであり、図には含めない。選択肢の文言を「？」に置き換えることも禁止
 ===========================`
 
-  // Nano Banana 2 (gemini-3.1-flash-image-preview)
+  // Gemini 3.1 Flash Image (gemini-3.1-flash-image-preview)
   try {
     const resp = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE}:generateContent`,
@@ -29763,7 +29778,7 @@ ${cardAnswer ? `5. ★★★「${cardAnswer}」を図の中に絶対に書かな
           return c.json({
             success: true,
             image_url: `data:${part.inlineData.mimeType};base64,${base64}`,
-            model: 'Nano Banana 2',
+            model: 'Nano Banana 3',
             generation_time_ms: Date.now() - startTime
           })
         }
@@ -29775,7 +29790,7 @@ ${cardAnswer ? `5. ★★★「${cardAnswer}」を図の中に絶対に書かな
 })
 
 // ========== 導入問題ストーリーブック画像生成API ==========
-// Gemini 3.1 Flash Image (Nano Banana 2) で絵本風のイラストを生成
+// Nano Banana 3 で絵本風のイラストを生成
 // 導入問題のストーリーに合わせた、子どもの心をつかむビジュアルを作る
 // ★ 非同期：フロントエンドから呼ばれてバックグラウンドで画像生成→完成次第返却
 app.post('/api/ai/generate-intro-storybook', async (c) => {
@@ -29868,7 +29883,7 @@ Style requirements:
             success: true,
             image_url: imageUrl,
             cached: false,
-            model: 'Nano Banana 2 (gemini-3.1-flash-image-preview)',
+            model: 'Gemini 3.1 Flash Image (gemini-3.1-flash-image-preview)',
             generation_time_ms: Date.now() - startTime
           })
         }
@@ -30128,7 +30143,7 @@ Requirements:
 })
 
 // ========================================
-// ★ Nano Banana 2: さわってまなぼうウィジェット動的生成API
+// ★ Nano Banana 3: さわってまなぼうウィジェット動的生成API
 // gemini-3.1-flash-image-preview で問題内容に応じた
 // インタラクティブHTML/SVGウィジェットのコード+説明画像を生成
 // ========================================
@@ -30447,7 +30462,7 @@ ${forbiddenNote}
 この学習内容の **本質を体感させる** 教材をHTMLコードだけで出力してください。
 コードブロック(\`\`\`)で囲まないこと。説明文不要。HTMLのみ。`
 
-    // Nano Banana 2 でウィジェットHTML + 説明画像を生成
+    // Nano Banana 3 でウィジェットHTML + 説明画像を生成
     const resp = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE}:generateContent`,
       {
@@ -30469,7 +30484,7 @@ ${forbiddenNote}
     if (!resp.ok) {
       const errText = await resp.text()
       console.error('NB2 tactile API error:', resp.status, errText.substring(0, 200))
-      return c.json({ success: false, error: `Nano Banana 2 API error: ${resp.status}` })
+      return c.json({ success: false, error: `Nano Banana 3 API error: ${resp.status}` })
     }
 
     const data = await resp.json() as any
@@ -30811,7 +30826,7 @@ ${forbiddenNote}
       explanation: explanationText.replace(/<[^>]*>/g, '').substring(0, 300),
       quality_score: qualityScore,
       generation_time_ms: genTime,
-      model: 'Nano Banana 2 (gemini-3.1-flash-image)',
+      model: 'Gemini 3.1 Flash Image (gemini-3.1-flash-image)',
       message: widgetHtml ? ((counterMismatch || isHtml5DndOnly || hasBrokenInlineJs) ? '⚠️ 動かない要素を検出しました。「もう一度生成」をお試しください' : 'ウィジェットを生成しました') : '画像のみ生成しました'
     })
   } catch (e: any) {
@@ -30821,7 +30836,7 @@ ${forbiddenNote}
 })
 
 // ========================================
-// ★ Nano Banana 2: コース全カードの図解一括自動生成API
+// ★ Nano Banana 3: コース全カードの図解一括自動生成API
 // 学習カード生成後にフロントエンドから呼び出し、
 // 各カードの problem_image_url に図解画像を自動保存
 // ========================================
@@ -30973,7 +30988,7 @@ ${context}
 })
 
 // ========================================
-// ★ Nano Banana 2: 学習ソング生成API
+// ★ Nano Banana 3: 学習ソング生成API
 // gemini-3.1-flash-image-preview で歌詞+楽譜イメージ画像+
 // 曲の雰囲気画像をまとめて生成
 // ========================================
@@ -31136,7 +31151,7 @@ JSON形式のみ出力してください。コードブロック(\`\`\`)で囲�
       cover_image_url: coverImageUrl,
       audio_url: '', // TTS は別リクエストで取得
       generation_time_ms: totalTime,
-      model: `Nano Banana 2 (${usedModel || 'gemini-3.1-flash-image'})`,
+      model: `Nano Banana 3 (${usedModel || 'gemini-nano-banana-3'})`,
       suno_info: {
         url: 'https://suno.com',
         free_tier: '1日5曲無料（4分以下/曲）',
@@ -36913,13 +36928,13 @@ HTMLコードだけを出力（コードブロック不要）:`
       }
     }
     
-    // ========== 第3候補: Nano Banana 2 画像生成（デフォルト） ==========
+    // ========== 第3候補: Nano Banana 3 画像生成（デフォルト） ==========
     // JSXGraph/HTML表で対応できなかった場合 → AI画像生成を優先
-    // 以前は「提案モード」が先だったが、Nano Banana 2で直接画像を生成する方が有用
+    // 以前は「提案モード」が先だったが、Nano Banana 3で直接画像を生成する方が有用
     if (!prefer_image && prefer_model !== 'nano_banana_pro') {
-      console.log('🎨 Nano Banana 2 デフォルト画像生成モード:', prompt.substring(0, 80))
+      console.log('🎨 Nano Banana 3 デフォルト画像生成モード:', prompt.substring(0, 80))
       
-      // まずNano Banana 2で画像を直接生成
+      // まずNano Banana 3で画像を直接生成
       try {
         const nb2SysPrompt = `あなたは日本の小学校・中学校の教科書に載るような、正確で分かりやすい教育用の図やイラストを生成する専門家です。
 数値やデータは問題文から正確に読み取り図に反映。ラベル・単位・目盛りは日本語で大きく読みやすく。
@@ -36972,13 +36987,13 @@ HTMLコードだけを出力（コードブロック不要）:`
               try { await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?').bind(nb2ImageUrl, Number(card_id)).run() } catch {}
             }
             const genTime = Date.now() - startTime
-            console.log(`✅ Nano Banana 2 デフォルト画像生成成功 (${genTime}ms)`)
-            return c.json({ success: true, image_url: nb2ImageUrl, type: 'image', ai_description: nb2Text.substring(0, 200), generation_time_ms: genTime, model: 'Nano Banana 2', message: '教育用図解を生成しました' })
+            console.log(`✅ Nano Banana 3 デフォルト画像生成成功 (${genTime}ms)`)
+            return c.json({ success: true, image_url: nb2ImageUrl, type: 'image', ai_description: nb2Text.substring(0, 200), generation_time_ms: genTime, model: 'Nano Banana 3', message: '教育用図解を生成しました' })
           }
         }
-        console.warn('⚠️ Nano Banana 2: 画像なし、提案フォールバックへ')
+        console.warn('⚠️ Nano Banana 3: 画像なし、提案フォールバックへ')
       } catch (nb2Err: any) {
-        console.warn('⚠️ Nano Banana 2 エラー:', nb2Err.message)
+        console.warn('⚠️ Nano Banana 3 エラー:', nb2Err.message)
       }
       
       // フォールバック: AI提案コメント方式（画像生成失敗時のみ）
@@ -37142,15 +37157,15 @@ JSON形式で出力してください:`
             })
           }
         }
-        console.log('💡 Nano Banana Pro失敗、Nano Banana 2にフォールバック...')
+        console.log('💡 Nano Banana Pro失敗、Nano Banana 3にフォールバック...')
       } catch (proErr: any) {
         console.warn('⚠️ Nano Banana Proエラー:', proErr.message)
       }
     }
     
-    // Nano Banana 2 (gemini-3.1-flash-image-preview) で画像生成【デフォルト】
+    // Gemini 3.1 Flash Image (gemini-3.1-flash-image-preview) で画像生成【デフォルト】
     try {
-      console.log('🎨 Nano Banana 2 (gemini-3.1-flash-image-preview) で画像生成...')
+      console.log('🎨 Gemini 3.1 Flash Image (gemini-3.1-flash-image-preview) で画像生成...')
       const geminiImageResponse = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE_FALLBACK}:generateContent`,
         {
@@ -37206,14 +37221,14 @@ JSON形式で出力してください:`
             type: 'image',
             prompt: userPrompt.substring(0, 300),
             generation_time_ms: generationTime,
-            model: 'Nano Banana 2 (gemini-3.1-flash-image)',
+            model: 'Gemini 3.1 Flash Image (gemini-3.1-flash-image)',
             ai_description: responseText.substring(0, 200),
-            message: 'Nano Banana 2 で画像を生成しました'
+            message: 'Nano Banana 3 で画像を生成しました'
           })
         }
       }
     } catch (imgErr: any) {
-      console.warn('⚠️ Nano Banana 2画像生成エラー:', imgErr.message)
+      console.warn('⚠️ Nano Banana 3画像生成エラー:', imgErr.message)
     }
     
     // フォールバック: 旧 Nano Banana（最終フォールバック。前段と別モデルにすること）
