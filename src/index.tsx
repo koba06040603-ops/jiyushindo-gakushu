@@ -30470,12 +30470,11 @@ ${forbiddenNote}
         headers: { 'x-goog-api-key': geminiApiKey, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          // ★ 品質向上: temperature 0.9 で創造的なパターン選択を促し、maxOutputTokens を 8192 に拡大して
-          // 複雑なインタラクション（5個以上の要素・複数ステップ・状態管理）を含む長いHTMLを生成可能に
+          // ★ 注意: gemini-nano-banana-3 は maxOutputTokens を受け付けない（400: max_output_tokens is not supported）。
+          // そのため送らない。temperature 0.9 で創造的なパターン選択を促す。
           generationConfig: { 
             responseModalities: ['TEXT', 'IMAGE'], 
-            temperature: 0.9,
-            maxOutputTokens: 8192
+            temperature: 0.9
           }
         })
       }
