@@ -46363,8 +46363,10 @@ app.post('/api/teacher/publish-personalized-course', async (c) => {
       if (hints.length > 0 && typeof hints[0] === 'string') {
         hints = hints.map((h: string, hi: number) => ({ hint_level: hi + 1, hint_text: h, thinking_tool_suggestion: '' }))
       }
-      // ヒントの内容が空の場合はデフォルトを使用
-      if (hints.length === 0 || hints.every((h: any) => !(h.hint_text || h.hint_content || '').trim())) {
+      // ヒントを意図的に0段階にしたカード（hint_levels === 0 / hints が空配列）は既定値で補完せず空のまま保存する
+      const hintsIntentionallyEmpty = card.hint_levels === 0 || (Array.isArray(card.hints) && card.hints.length === 0)
+      // ヒントの内容が空の場合（意図的な0段階を除く）はデフォルトを使用
+      if (!hintsIntentionallyEmpty && (hints.length === 0 || hints.every((h: any) => !(h.hint_text || h.hint_content || '').trim()))) {
         hints = defaultHints
       }
       for (const hint of hints) {
