@@ -45837,6 +45837,30 @@ app.post('/api/teacher/generate-personalized-course', async (c) => {
       }
     } catch {}
 
+    // ★ v4連動の出題制約（固定ルールの代わりに v4 制御値・テンプレートから決定する）
+    const zpd = v4Result.controls.structure.difficulty_zpd_position
+    const hardForbidden = zpd <= 0.35 || v4Result.archetype === 'G' || v4Result.archetype === 'H'
+    const difficultyRule = hardForbidden
+      ? 'easy〜standard のみを使い、hard は使わない（v4 制御: 難易度ZPDが低い、またはアーキタイプG/H）。'
+      : zpd > 0.65
+        ? 'standard〜hard を含める。最後の1枚は hard にする。'
+        : 'standard〜hard の範囲で段階的に決める。hard は必要な場合のみ最大1枚。'
+    const difficultyDefault = hardForbidden ? 'easy' : 'standard'
+    const showExample = template.scaffold_structure.show_worked_example || template.scaffold_structure.show_partial_solution
+    const hintLevels = Math.max(0, Math.min(3, template.scaffold_structure.hint_levels || 0))
+    const hintSamples = [
+      { hint_level: 1, hint_text: 'ヒント1: まずは問題をよく読もう。大事な数字に線を引いてみよう', thinking_tool_suggestion: '線引きリーディング' },
+      { hint_level: 2, hint_text: 'ヒント2: 図や絵に描いて考えてみよう。わかっていることを整理しよう', thinking_tool_suggestion: '図解整理法' },
+      { hint_level: 3, hint_text: 'ヒント3: 具体的な手がかり。例題の解き方を参考にしてみよう', thinking_tool_suggestion: '例題参照法' }
+    ]
+    const hintsSample = JSON.stringify(hintSamples.slice(0, hintLevels))
+    const hintRule = hintLevels > 0
+      ? `${hintLevels}段階のヒント（hint_level, hint_text, thinking_tool_suggestion）を作成する。`
+      : '0段階。hints は空配列 [] にする。'
+    const exampleRule = showExample
+      ? '解法例あり。例題（example_problem・example_solution・example_answer・example_image_description）は必ず作成する。本問題と同じ具体的トピックで、答えは本問題と異なる値にする。'
+      : '解法例なし。example_problem・example_solution・example_answer・example_image_description は null にする（空文字にしない）。'
+
     // 9. ★ v4統合プロンプト構築（12理論の制御指示を含む）
     const prompt = `
 あなたは12の教育理論を統合したAI教育システムです。
@@ -45875,11 +45899,7 @@ ${testPrepData.feedbackSummary ? `【テスト対策の振り返り】\n${testPr
    - NG例: 「音楽の三要素について学びましょう」（これはメタ的な学習記述であり問題ではない）
    - OK例: 「つぎの音符（♩ ♪ 𝅗𝅥）を、ながさのみじかいじゅんにならべましょう。」
    - OK例: 「12このあめを3人に同じ数ずつ分けます。1人ぶんは何こですか？ 式と答えを書きましょう。」
-2. difficulty_level は必ず以下のバランスで設定すること:
-   - 最初の1〜2枚: "standard"（基本確認）
-   - 中盤1〜2枚: "standard" or "hard"（応用・思考力）  
-   - 最後の1枚: "hard"（発展・挑戦問題）
-   - 全部 "easy" は絶対に禁止。最低でも1枚は "hard" を含めること
+2. difficulty_level: ${difficultyRule}
 3. estimated_time_minutes はカードごとに5分〜15分で適切に変えること（全部同じにしない）
 4. 各カードに関連するYouTube動画・参考URL・画像があれば multimedia フィールドに含めること
 5. 【★視覚支援必須★】全カードの multimedia に image_description, audio_instruction を必ず含めること（体験活動は作成しない）
@@ -45897,16 +45917,16 @@ ${testPrepData.feedbackSummary ? `【テスト対策の振り返り】\n${testPr
     {
       "card_title": "具体的で魅力的なカードタイトル（例：クッキーを分けよう！）",
       "card_type": "${template.media_type}",
-      "difficulty_level": "standard",
+      "difficulty_level": "${difficultyDefault}",
       "question_format": "${template.question_format}",
       "new_terms": "【必須】このカードで新しく学ぶ用語・概念（例：『分数 - 1つのものを等しく分けた大きさを表す数のこと』）。該当なしの場合も前のカードの復習キーワードを入れること",
       "ai_teacher_message": "【必須】AI先生からの励ましメッセージ。児童の学習タイプに合わせた声かけ（例：『今日はわり算に挑戦だよ！前回の掛け算がバッチリだったから、きっとできるよ！』）",
       "ai_teacher_advice": "【必須】AI先生からの学習アドバイス。問題を解くための具体的なコツ（例：『まず、何を何で割るのか、問題の中のキーワードに線を引いてみよう』）",
       "teacher_help_keywords": "【必須】わからないとき先生に聞くためのキーワード（例：『わり算、等分、あまり』）",
-      "example_problem": "【必須】例題の問題文。本番の問題と同じ具体的トピックに直接関連する問題。本問題の前提知識・構成要素を問う練習問題。答えは異なるがトピックは同じ。全く別のテーマは禁止。例：本問題『フィヨルド』→例題『入り組んだ海岸地形を何という？』答え『リアス海岸』。児童が習わない専門用語は答えにしない。",
-      "example_solution": "【必須】例題の解き方。図解を含む丁寧な説明（例：『6÷2=3  6このクッキーを2つのグループに分けると、1グループ3こになります。答え：3こ』）",
-      "example_answer": "【必須】例題の答え（★本問題のanswerとは絶対に異なる値にする★）",
-      "example_image_description": "【必須】例題の図解説明（AI画像生成用プロンプト）。★答えの文字列を図に直接表示してはいけない。「？」や空欄で表す★ 図形問題→頂点名・角度・辺の長さ等を含む正確な図の説明。文章題→場面のイラスト説明。合同・対称→2つの図形を並べて対応関係を示す図。計算のみで図不要→null",
+      "example_problem": ${showExample ? `"【必須】例題の問題文。本番の問題と同じ具体的トピックに直接関連する問題。本問題の前提知識・構成要素を問う練習問題。答えは異なるがトピックは同じ。全く別のテーマは禁止。例：本問題『フィヨルド』→例題『入り組んだ海岸地形を何という？』答え『リアス海岸』。児童が習わない専門用語は答えにしない。",` : 'null,'}
+      "example_solution": ${showExample ? `"【必須】例題の解き方。図解を含む丁寧な説明（例：『6÷2=3  6このクッキーを2つのグループに分けると、1グループ3こになります。答え：3こ』）",` : 'null,'}
+      "example_answer": ${showExample ? `"【必須】例題の答え（★本問題のanswerとは絶対に異なる値にする★）",` : 'null,'}
+      "example_image_description": ${showExample ? `"【必須】例題の図解説明（AI画像生成用プロンプト）。★答えの文字列を図に直接表示してはいけない。「？」や空欄で表す★ 図形問題→頂点名・角度・辺の長さ等を含む正確な図の説明。文章題→場面のイラスト説明。合同・対称→2つの図形を並べて対応関係を示す図。計算のみで図不要→null",` : 'null,'}
       "real_world_connection": "【推奨】実生活とのつながり。※問題の数学的内容に直接関連する具体例を書くこと。（例：わり算→『お菓子を友だちと分けるとき、何個ずつになるか考えるときにわり算を使うよ！』、角度→『建物の屋根や橋は角度を計算して設計されているよ！』）。問題と無関係な例を書かないこと",
       "problem_text": "児童が直接取り組む具体的な問題文。数値・選択肢・図形の説明など、児童が手を動かせる明確な指示を含むこと",
       "problem_description": "問題の背景や文脈の補足（problem_textとは異なる内容にすること）",
@@ -45914,11 +45934,7 @@ ${testPrepData.feedbackSummary ? `【テスト対策の振り返り】\n${testPr
       "answer_keywords": ["判定キーワード1", "判定キーワード2", "判定キーワード3"],
       "explanation": "【★★★最重要フィールド★★★】解法のプロセスを児童が理解できるように詳しく書くこと。必ず以下を全て含める：①問題で与えられた数値の確認 ②使う公式や考え方 ③途中の式・計算過程 ④最終的な答えの導出。最低100字以上。実生活の例は絶対に書かない（それはreal_world_connectionに書く）。悪い例：『図形の拡大縮小は日常でよく見られます』←これは解説ではない。良い例：『対応する辺AB=4cmとEF=6cmから比を求めます。AB:EF=4:6。最大公約数2で割ると4÷2:6÷2=2:3。よって相似比は2:3です。』（80-200字）",
       "hint_text": "段階的ヒント（最初は抽象的→徐々に具体的に）",
-      "hints": [
-        {"hint_level": 1, "hint_text": "ヒント1: まずは問題をよく読もう。大事な数字に線を引いてみよう", "thinking_tool_suggestion": "線引きリーディング"},
-        {"hint_level": 2, "hint_text": "ヒント2: 図や絵に描いて考えてみよう。わかっていることを整理しよう", "thinking_tool_suggestion": "図解整理法"},
-        {"hint_level": 3, "hint_text": "ヒント3: 具体的な手がかり。例題の解き方を参考にしてみよう", "thinking_tool_suggestion": "例題参照法"}
-      ],
+      "hints": ${hintsSample},
       ${template.scaffold_structure.show_worked_example ? '"worked_example": "解法例の全手順",' : ''}
       ${template.scaffold_structure.provide_checklist ? '"checklist": ["手順1", "手順2", "手順3"],' : ''}
       "estimated_time_minutes": 10,
@@ -45934,38 +45950,6 @@ ${testPrepData.feedbackSummary ? `【テスト対策の振り返り】\n${testPr
         "illustration_description": "図解の説明",
         "needs_manipulative": ${template.media_type === 'manipulative'},
         "manipulative_description": "操作活動の説明"
-      },
-      "multimedia_ai_content": {
-        "short_music": {
-          "recommended": true,
-          "prompt_30sec": "30秒覚え歌プロンプト（児童向けリズミカル）",
-          "lyrics_30sec": "30秒歌詞（4〜8行）",
-          "genre": "Kids Pop / Educational Rap / 童謡",
-          "learning_theory": "Paivio二重符号化理論"
-        },
-        "suno_full_song": {
-          "recommended": false,
-          "lyrics_full": "Suno用歌詞（(Verse)(Chorus)(Bridge)タグ付き）",
-          "style_prompt": "Sunoスタイル指示",
-          "title": "曲名"
-        },
-        "diagram_image": {
-          "recommended": true,
-          "prompt": "図解画像AI生成プロンプト",
-          "image_type": "JSXGraph / SVG / イラスト",
-          "learning_theory": "Gardner空間的知能"
-        },
-        "video": {
-          "recommended": false,
-          "prompt": "動画生成プロンプト（5〜8秒）",
-          "learning_theory": "Mayer時間近接原理"
-        },
-        "tactile_widget": {
-          "recommended": true,
-          "description": "触覚ウィジェット説明",
-          "activity_type": "drag / sort / tap / draw",
-          "learning_theory": "Gardner身体運動的知能"
-        }
       }${template.elaboration ? `,
       "elaboration_prompt": "${template.elaboration.prompt_text}"` : ''}${template.reflection_element.type !== 'none' ? `,
       "reflection_prompt": "${template.reflection_element.prompt_text}"` : ''}
@@ -45987,29 +45971,20 @@ ${testPrepData.feedbackSummary ? `【テスト対策の振り返り】\n${testPr
 ※ カードは${Math.min(template.recommended_card_count, 5)}枚生成（最低3枚、最大5枚。品質優先）
 ※ problem_textは「〜しましょう」「〜を求めましょう」等の具体的な指示文にすること
 ※ 「〜を学びます」「〜について考えます」等のメタ的記述は problem_text に絶対に書かないこと
-※ difficulty_levelは全カードで同じにせず、必ず段階的に難しくすること
+※ difficulty_level は上記の制約に従うこと。
 ※ v4の制御パラメータに忠実に従ってください
 ※ 【★★★ AI先生フィールド必須 ★★★】
   - ai_teacher_message: 全カード必須。児童の学習タイプに合わせた温かい励ましメッセージを生成すること
   - ai_teacher_advice: 全カード必須。問題を解くための具体的なアドバイス・コツを記述すること
   - teacher_help_keywords: 全カード必須。児童が先生に質問するときの2〜4個のキーワードを記述すること
   - new_terms: 全カード必須。新出用語・概念がない場合も復習キーワードを入れること
-  - example_problem: 全カード必須。本番問題と同じ具体的トピックに直接関連する問題を用意。本問題の前提知識・構成要素を問う練習問題。答えは異なるがトピックは同じ。全く別のテーマは禁止。例：本問題「フィヨルド」→例題「入り組んだ海岸地形を何という？」答え「リアス海岸」。児童が習わない専門用語は答えにしない
-  - example_solution: 全カード必須。例題の解き方を図解付きで丁寧に説明すること
-  - example_answer: 全カード必須。例題の答え。本問題のanswerとは必ず異なる値にすること。同一の答えは絶対禁止
-  - example_image_description: 図形・合同・対称・面積・グラフ等の視覚的な例題には必須。AI画像生成に使えるレベルの詳細な図解説明を記述すること（例：「四角形ABCDと四角形EFGHを横に並べた図。左の四角形は頂点A,B,C,Dが時計回りにラベル付け。右の四角形は対応する頂点E,F,G,Hがラベル付け。対応する頂点を矢印で結ぶ」）。単純計算で図が不要な場合はnull
+  - example_problem / example_solution / example_answer: ${exampleRule}
+  - example_image_description: 解法例ありの場合のみ作成（解法例なしは null）。図形・合同・対称・面積・グラフ等の視覚的な例題では、AI画像生成に使えるレベルの詳細な図解説明を記述すること（例：「四角形ABCDと四角形EFGHを横に並べた図。左の四角形は頂点A,B,C,Dが時計回りにラベル付け。右の四角形は対応する頂点E,F,G,Hがラベル付け。対応する頂点を矢印で結ぶ」）。単純計算で図が不要な場合はnull
   - real_world_connection: 推奨。実生活との関連を記述して学習意欲を高めること。※必ず「その問題の数学的内容」に直接関連する実例を書くこと。例：「角度の性質」→「建築や橋の設計で角度の計算が使われる」。無関係な例（線路のレールなど）は絶対に書かないこと
-  - hints: 全カード必須。3段階のヒントをhint_level, hint_text, thinking_tool_suggestionの構造で記述すること
+  - hints: ${hintRule}
 ※ multimediaフィールドでは、教育動画を可能な限り提案すること。youtube_urlにはYouTube動画の実在URLのみを入力し、NHK for Schoolの場合はyoutube_titleに「NHK for School」と明記した上でyoutube_urlには https://www.youtube.com/results?search_query=NHK+for+School+{検索キーワード} 形式のYouTube検索URLを使用すること（NHKの直接URLは使用不可）
 ※ 【★最重要★】image_description は全カード必須。教科書を使わず学習カードだけで児童が個別学習できるレベルの詳細な図解説明を書くこと
 ※ audio_instruction は全カード必須。問題文の読み上げと取り組み方のガイダンスを優しい言葉で記述すること
-※ 【★★★ 多感覚AI提案必須 ★★★】multimedia_ai_content を全カードに含めること
-  - short_music: 30秒覚え歌のプロンプトと歌詞（全カード recommended:true。概念を覚え歌にする）※歌詞内の改行は \\n で表現すること（生の改行文字は使わない）
-  - suno_full_song: Suno用4分フル歌詞・スタイル・曲名（導入/まとめカードのみ recommended:true）※歌詞内の改行は \\n で表現すること
-  - diagram_image: 図解画像AI生成プロンプト（全カード recommended:true）
-  - video: 動画プロンプト（図形・空間・実験問題のみ recommended:true）
-  - tactile_widget: 触覚ウィジェット説明+activity_type（操作系問題は recommended:true）
-  - 全フィールドにlearning_theory（理論根拠）を必ず記入すること
 ※ 【★JSON出力ルール★】すべてのJSON文字列値には生の改行を含めないこと。改行が必要な場合は \\n を使うこと。
 ※ 【★★★解説品質 - 最重要ルール★★★】explanation には必ず数学的な解法プロセスを100字以上で書くこと。
    必ず含める: ①与えられた数値 ②使う公式 ③途中の計算式 ④答えの導出
@@ -46240,7 +46215,7 @@ ${testPrepData.feedbackSummary ? `【テスト対策の振り返り】\n${testPr
       v4_analysis: {
         archetype: { id: v4Result.archetype, name_ja: arch.name_ja, name_en: arch.name_en, presence: arch.presence },
         axes: v4Result.axes,
-        affect_state: v4Result.affectState?.state ?? 'normal',
+        affect_state: v4Result.affectState ?? 'normal',
         template: {
           name: template.template_name,
           media_type: template.media_type,
@@ -47086,7 +47061,7 @@ app.post('/api/teacher/backfill-v4-analysis/:courseId', async (c) => {
     const v4Analysis = {
       archetype: { id: v4Result.archetype, name_ja: arch.name_ja, name_en: arch.name_en, presence: arch.presence },
       axes: v4Result.axes,
-      affect_state: v4Result.affectState?.state ?? 'normal',
+      affect_state: v4Result.affectState ?? 'normal',
       template: {
         name: template.template_name,
         media_type: template.media_type,
