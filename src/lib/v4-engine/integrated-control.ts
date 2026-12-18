@@ -505,12 +505,6 @@ export function computeIntegratedControls(
   controls.presentation = f3Applied.presentation
   reasoning.push(`[F3/Kolb] ${f3Controls.reasoning}`)
 
-  // 5d-5. F9 メタ認知的コンピテンシー（Phase 4: メタ認知プロンプト・PS足場）
-  const f9Controls = computeF9Controls(profiles.F9, archetype)
-  const f9Applied = applyF9ToControls(controls, f9Controls)
-  controls.srl = f9Applied.srl
-  reasoning.push(`[F9/メタ認知] ${f9Controls.reasoning}`)
-
   // 5d-6. F10 領域固有認知構造（Phase 4: 教科思考プロンプト・誤概念対処）
   const f10Controls = computeF10Controls(profiles.F10, archetype)
   const f10Applied = applyF10ToControls(controls, f10Controls)
@@ -542,12 +536,20 @@ export function computeIntegratedControls(
   // 自動調整された制御パラメータを採用
   f5Controls = srlAutoAdjust.adjusted_controls
 
-  // SRL制御パラメータを統合制御に適用
-  applySRLToControls(controls, f5Controls)
+  // SRL制御パラメータを統合制御に適用（戻り値を必ず反映する）
+  const f5Applied = applySRLToControls(controls, f5Controls)
+  controls.srl = f5Applied.srl
   reasoning.push(`[F5/SRL] 位相=${f5Controls.phase_detail.current_phase}, ` +
     `発達=${f5Controls.developmental_assessment.current_stage}, ` +
     `次段階準備度=${(f5Controls.developmental_assessment.readiness_for_next * 100).toFixed(0)}%, ` +
     `goal=${controls.srl.goal_prompt_type}, think_aloud=${controls.srl.think_aloud_modeling}`)
+
+  // 5d-5. F9 メタ認知的コンピテンシー（Phase 4: メタ認知プロンプト・PS足場）
+  // ※ F5 適用の直後に実行する（F5 の self_monitoring_interval 上書きを F9 が受けないように）
+  const f9Controls = computeF9Controls(profiles.F9, archetype)
+  const f9Applied = applyF9ToControls(controls, f9Controls)
+  controls.srl = f9Applied.srl
+  reasoning.push(`[F9/メタ認知] ${f9Controls.reasoning}`)
 
   // Phase D: SRL適応ループの推論
   if (srlAutoAdjust.adjustments_made.length > 0) {
@@ -561,8 +563,11 @@ export function computeIntegratedControls(
   let f8Controls = computeF8Controls(profiles.F8, behavior, archetype, profiles.F7, profiles.F12)
   // 感情状態による動機づけ調整
   f8Controls = adjustF8ForAffect(f8Controls, profiles.F12)
-  // 動機づけ制御パラメータを統合制御に適用
-  applyF8ToControls(controls, f8Controls)
+  // 動機づけ制御パラメータを統合制御に適用（戻り値を必ず反映する）
+  const f8Applied = applyF8ToControls(controls, f8Controls)
+  controls.motivation = f8Applied.motivation
+  controls._teacher_alert = controls._teacher_alert || f8Applied._teacher_alert
+  controls._human_intervention_recommended = controls._human_intervention_recommended || f8Applied._human_intervention_recommended
   reasoning.push(`[F8/動機] ${f8Controls.reasoning}`)
 
   // Phase D: 動機づけフィードバックループ検出と予防的介入

@@ -1157,7 +1157,7 @@ export function computeAdaptiveNext(
   if (feedbackLoop.spiral_type === 'negative') {
     risks.push('負のスパイラルが検出されています。難易度を大幅に下げ、成功体験を優先してください。')
   }
-  if (result.affectState?.state === 'crisis') {
+  if (result.affectState === 'crisis') {
     risks.push('感情的な危機状態です。学習を一時中断し、教師の介入を推奨します。')
   }
   if (behavior.consecutive_errors >= 5) {
@@ -1405,7 +1405,7 @@ ${template.elaboration ? `- 精緻化プロンプト（各カードの最後に�
             question_format: template.question_format,
             card_count: template.recommended_card_count,
           },
-          affect_state: v4Result.affectState?.state,
+          affect_state: v4Result.affectState,
         },
       },
       meta: {
