@@ -208,14 +208,14 @@ function runTests(): void {
   // Test 1: アーキタイプ推定テスト（8パターン）
   // -------------------------------------------------------
   const archetypeTests: { name: string; params: Parameters<typeof createTestProfiles>[0]; expected: ArchetypeId }[] = [
-    { name: 'A: 自律的探究者 (H,H,H,H)', params: { cognitive_autonomy: 80, emotional_stability: 80, strategic_maturity: 80, motivational_energy: 80, anxiety: 15, independence: 85 }, expected: 'A' },
-    { name: 'B: 堅実な努力家 (M,H,M,H)', params: { cognitive_autonomy: 55, emotional_stability: 80, strategic_maturity: 60, motivational_energy: 85, anxiety: 15, independence: 55, prior_knowledge: 65 }, expected: 'B' },
-    { name: 'C: 直感的冒険者 (M,H,L,M)', params: { cognitive_autonomy: 55, emotional_stability: 75, strategic_maturity: 30, motivational_energy: 55, anxiety: 25, independence: 55 }, expected: 'C' },
-    { name: 'D: 慎重な完璧主義者 (H,L,H,L)', params: { cognitive_autonomy: 75, emotional_stability: 30, strategic_maturity: 75, motivational_energy: 35, anxiety: 70, independence: 70 }, expected: 'D' },
-    { name: 'E: 社交的学習者 (M,M,M,H)', params: { cognitive_autonomy: 55, emotional_stability: 55, strategic_maturity: 55, motivational_energy: 75, anxiety: 35, independence: 50 }, expected: 'E' },
-    { name: 'F: 不安定な挑戦者 (L,L,L,M)', params: { cognitive_autonomy: 30, emotional_stability: 30, strategic_maturity: 25, motivational_energy: 55, anxiety: 65, independence: 25 }, expected: 'F' },
-    { name: 'G: 受動的依存者 (L,M,L,L)', params: { cognitive_autonomy: 25, emotional_stability: 55, strategic_maturity: 25, motivational_energy: 25, anxiety: 40, independence: 20 }, expected: 'G' },
-    { name: 'H: 学習回避者 (L,L,L,L)', params: { cognitive_autonomy: 15, emotional_stability: 20, strategic_maturity: 15, motivational_energy: 15, anxiety: 80, independence: 10 }, expected: 'H' },
+    { name: 'A: 自律探究型 (H,H,H,H)', params: { cognitive_autonomy: 80, emotional_stability: 80, strategic_maturity: 80, motivational_energy: 80, anxiety: 15, independence: 85 }, expected: 'A' },
+    { name: 'B: 堅実努力型 (M,H,M,H)', params: { cognitive_autonomy: 55, emotional_stability: 80, strategic_maturity: 60, motivational_energy: 85, anxiety: 15, independence: 55, prior_knowledge: 65 }, expected: 'B' },
+    { name: 'C: 直感冒険型 (M,H,L,M)', params: { cognitive_autonomy: 55, emotional_stability: 75, strategic_maturity: 30, motivational_energy: 55, anxiety: 25, independence: 55 }, expected: 'C' },
+    { name: 'D: 慎重完璧型 (H,L,H,L)', params: { cognitive_autonomy: 75, emotional_stability: 30, strategic_maturity: 75, motivational_energy: 35, anxiety: 70, independence: 70 }, expected: 'D' },
+    { name: 'E: 社交学習型 (M,M,M,H)', params: { cognitive_autonomy: 55, emotional_stability: 55, strategic_maturity: 55, motivational_energy: 75, anxiety: 35, independence: 50 }, expected: 'E' },
+    { name: 'F: 意欲先行型 (L,L,L,M)', params: { cognitive_autonomy: 30, emotional_stability: 30, strategic_maturity: 25, motivational_energy: 55, anxiety: 65, independence: 25 }, expected: 'F' },
+    { name: 'G: 伴走サポート型 (L,M,L,L)', params: { cognitive_autonomy: 25, emotional_stability: 55, strategic_maturity: 25, motivational_energy: 25, anxiety: 40, independence: 20 }, expected: 'G' },
+    { name: 'H: 学びの再開支援型 (L,L,L,L)', params: { cognitive_autonomy: 15, emotional_stability: 20, strategic_maturity: 15, motivational_energy: 15, anxiety: 80, independence: 10 }, expected: 'H' },
   ]
 
   for (const test of archetypeTests) {
@@ -232,11 +232,11 @@ function runTests(): void {
   // -------------------------------------------------------
   // Test 2: ATI構造化度テスト
   // -------------------------------------------------------
-  // Type A（自律的探究者）: 知識高, 不安低, 独立性高 → 低構造化
+  // Type A（自律探究型）: 知識高, 不安低, 独立性高 → 低構造化
   const atiA = computeATIStructure({ prior_knowledge: 80, general_cognitive_ability: 80, anxiety_level: 15, independence_level: 85, locus_of_control: 80 }, 'A')
   assert(atiA < 0.3, 'ATI: Type A は低構造化', `structure=${atiA.toFixed(3)}`)
 
-  // Type H（学習回避者）: 知識低, 不安高, 独立性低 → 高構造化
+  // Type H（学びの再開支援型）: 知識低, 不安高, 独立性低 → 高構造化
   const atiH = computeATIStructure({ prior_knowledge: 15, general_cognitive_ability: 40, anxiety_level: 85, independence_level: 10, locus_of_control: 20 }, 'H')
   assert(atiH > 0.7, 'ATI: Type H は高構造化', `structure=${atiH.toFixed(3)}`)
 
@@ -393,7 +393,7 @@ function runTests(): void {
   // -------------------------------------------------------
   // Test 9: F5 SRL制御パラメータ — アーキタイプ別テスト
   // -------------------------------------------------------
-  // Type A (自律的探究者): SRL足場は最小限
+  // Type A (自律探究型): SRL足場は最小限
   const srlA = computeF5Controls(
     createTestProfiles({ cognitive_autonomy: 85, emotional_stability: 80, strategic_maturity: 80, motivational_energy: 80 }).F5,
     createTestBehavior({ session_duration_minutes: 10 }),
@@ -410,7 +410,7 @@ function runTests(): void {
     `monitoring_interval=${srlA.performance_scaffold.monitoring_interval}`
   )
 
-  // Type G (受動的依存者): Think-Aloud ON, 短いモニタリング間隔
+  // Type G (伴走サポート型): Think-Aloud ON, 短いモニタリング間隔
   const srlG = computeF5Controls(
     createTestProfiles({ cognitive_autonomy: 20, emotional_stability: 50, strategic_maturity: 20, motivational_energy: 20 }).F5,
     createTestBehavior({ session_duration_minutes: 10 }),
@@ -427,7 +427,7 @@ function runTests(): void {
     `monitoring_interval=${srlG.performance_scaffold.monitoring_interval}`
   )
 
-  // Type H (学習回避者): Think-Aloud ON, テンプレート
+  // Type H (学びの再開支援型): Think-Aloud ON, テンプレート
   const srlH = computeF5Controls(
     createTestProfiles({ cognitive_autonomy: 10, emotional_stability: 15, strategic_maturity: 10, motivational_energy: 10 }).F5,
     createTestBehavior({ session_duration_minutes: 10 }),

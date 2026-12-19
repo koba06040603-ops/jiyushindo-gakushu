@@ -396,7 +396,7 @@ function generateDemoData() {
       policy: { overall_improvement: { first_half_accuracy: 66.7, second_half_accuracy: 75.0, improvement: 8.3, effect_size: 0.18, t_test: { t: 0.5, p_approx: 'n.s.', significant: false } }, time_accuracy_correlation: { r: 0.32, interpretation: '中程度の相関' }, daily_timeline: [] },
       statistics_summary: { n: 7, n_students: 3, overall_accuracy: { M: 71.4, SD: 15.2 }, improvement_d: 0.18, time_accuracy_r: 0.32 },
     },
-    students: [{ id: 1, display_name: 'Aさん', archetype: 'B', archetype_name: '堅実な努力家', answer_count: 3, accuracy: 66.7 }, { id: 2, display_name: 'Bさん', archetype: 'D', archetype_name: '慎重な完璧主義者', answer_count: 2, accuracy: 50 }, { id: 3, display_name: 'Cさん', archetype: 'E', archetype_name: '社交的学習者', answer_count: 2, accuracy: 100 }],
+    students: [{ id: 1, display_name: 'Aさん', archetype: 'B', archetype_name: '堅実努力型', answer_count: 3, accuracy: 66.7 }, { id: 2, display_name: 'Bさん', archetype: 'D', archetype_name: '慎重完璧型', answer_count: 2, accuracy: 50 }, { id: 3, display_name: 'Cさん', archetype: 'E', archetype_name: '社交学習型', answer_count: 2, accuracy: 100 }],
     data_quality: { answer_records: 7, session_records: 37, reflection_records: 8, persistence_records: 21, sufficiency: 'limited' },
   };
 }
@@ -450,7 +450,7 @@ function renderArchetypeDist() {
   if (!ctx) return;
   if (chartInstances['archetype-dist']) chartInstances['archetype-dist'].destroy();
   const ad = reportData.archetype_distribution;
-  const labels = ['A 自律的探究者','B 堅実な努力家','C 直感的冒険者','D 慎重な完璧主義者','E 社交的学習者','F 不安定な挑戦者','G 受動的依存者','H 学習回避者'];
+  const labels = ['A 自律探究型','B 堅実努力型','C 直感冒険型','D 慎重完璧型','E 社交学習型','F 意欲先行型','G 伴走サポート型','H 学びの再開支援型'];
   const colors = ['#22c55e','#3b82f6','#f59e0b','#a855f7','#ec4899','#ef4444','#6b7280','#374151'];
   chartInstances['archetype-dist'] = new Chart(ctx, {
     type: 'doughnut',

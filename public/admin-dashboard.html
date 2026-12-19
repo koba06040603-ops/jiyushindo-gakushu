@@ -1059,7 +1059,7 @@ function buildEvDemoData() {
             policy: { overall_improvement:{first_half:{accuracy:66.7,n:3},second_half:{accuracy:75.0,n:4},improvement:8.3,effect_size:0.18,effect_interpretation:'効果なし',t_test:{t:0.5,df:5,p_approx:'n.s.'}}, time_accuracy_correlation:{r:0.32,interpretation:'中程度の相関'}, daily_timeline:[] },
             statistics_summary: { n_answers:7, n_students:3, overall_accuracy:{M:71.4,SD:15.2}, improvement:{d:0.18,d_interpretation:'効果なし',t:0.5,df:5,p:'n.s.'}, time_accuracy:{r:0.32,r_interpretation:'中程度の相関'}, apa_formatted:'N = 7 (3 participants). Overall accuracy: M = 71.4%, SD = 15.2%. Pre-post: Cohen\'s d = 0.18, n.s.' },
         },
-        students: [{id:1,display_name:'Aさん',archetype:'B',archetype_name:'堅実な努力家',answer_count:3,accuracy:66.7},{id:2,display_name:'Bさん',archetype:'D',archetype_name:'慎重な完璧主義者',answer_count:2,accuracy:50},{id:3,display_name:'Cさん',archetype:'E',archetype_name:'社交的学習者',answer_count:2,accuracy:100}],
+        students: [{id:1,display_name:'Aさん',archetype:'B',archetype_name:'堅実努力型',answer_count:3,accuracy:66.7},{id:2,display_name:'Bさん',archetype:'D',archetype_name:'慎重完璧型',answer_count:2,accuracy:50},{id:3,display_name:'Cさん',archetype:'E',archetype_name:'社交学習型',answer_count:2,accuracy:100}],
         data_quality: { answer_records:7, session_records:37, reflection_records:8, persistence_records:21, sufficiency:'limited' },
         future_research: { themes:[], implementation_roadmap:[], ethical_considerations:['全データは匿名化処理済み','IRB承認を事前取得','保護者への同意取得','データの最小化原則','暗号化保管・アクセス制限','集約データ使用優先','研究成果の還元'] },
     }
@@ -1172,7 +1172,7 @@ function drawEvArchetype() {
     if (evChartInstances['archetype']) evChartInstances['archetype'].destroy()
     const ad = evReportData.archetype_distribution
     const labels = ['A','B','C','D','E','F','G','H']
-    const names = ['自律的探究者','堅実な努力家','直感的冒険者','慎重な完璧主義者','社交的学習者','不安定な挑戦者','受動的依存者','学習回避者']
+    const names = ['自律探究型','堅実努力型','直感冒険型','慎重完璧型','社交学習型','意欲先行型','伴走サポート型','学びの再開支援型']
     const colors = ['#22c55e','#3b82f6','#f59e0b','#a855f7','#ec4899','#ef4444','#6b7280','#374151']
     evChartInstances['archetype'] = new Chart(ctx, {
         type: 'doughnut',

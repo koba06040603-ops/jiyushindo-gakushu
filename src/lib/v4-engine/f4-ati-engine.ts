@@ -51,13 +51,13 @@ export function computeATIStructure(
  */
 function getATIWeights(archetype: ArchetypeId): { w1: number; w2: number; w3: number } {
   switch (archetype) {
-    case 'H': // 学習回避者: 不安の重みが最大
+    case 'H': // 学びの再開支援型: 不安の重みが最大
       return { w1: 0.2, w2: 0.5, w3: 0.3 }
-    case 'G': // 受動的依存者: 依存性の重みが最大
+    case 'G': // 伴走サポート型: 依存性の重みが最大
       return { w1: 0.25, w2: 0.25, w3: 0.5 }
     case 'D': // 完璧主義者: 不安の重みが大きい
       return { w1: 0.2, w2: 0.5, w3: 0.3 }
-    case 'A': // 自律的探究者: 知識が主要因子
+    case 'A': // 自律探究型: 知識が主要因子
       return { w1: 0.6, w2: 0.1, w3: 0.3 }
     default:  // B, C, E, F: バランス
       return { w1: 0.35, w2: 0.35, w3: 0.30 }

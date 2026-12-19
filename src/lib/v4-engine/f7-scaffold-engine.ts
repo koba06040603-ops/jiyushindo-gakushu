@@ -228,7 +228,7 @@ function computeReductionLevel(profile: F7_ScaffoldProfile, archetype: Archetype
 function applyArchetypeBaseline(state: ScaffoldFunctionState, archetype: ArchetypeId): void {
   switch (archetype) {
     case 'H':
-      // 学習回避者: 常にRecruitment + Frustration Controlを有効化
+      // 学びの再開支援型: 常にRecruitment + Frustration Controlを有効化
       state.recruitment_active = true
       state.frustration_control_active = true
       if (state.demonstration_level === 'none') {
@@ -236,7 +236,7 @@ function applyArchetypeBaseline(state: ScaffoldFunctionState, archetype: Archety
       }
       break
     case 'G':
-      // 受動的依存者: Recruitmentと部分モデリングをデフォルト化
+      // 伴走サポート型: Recruitmentと部分モデリングをデフォルト化
       state.recruitment_active = true
       state.marking_critical_features = true
       if (state.demonstration_level === 'none') {
@@ -244,7 +244,7 @@ function applyArchetypeBaseline(state: ScaffoldFunctionState, archetype: Archety
       }
       break
     case 'A':
-      // 自律的探究者: すべての足場を最小化（邪魔をしない）
+      // 自律探究型: すべての足場を最小化（邪魔をしない）
       state.recruitment_active = false
       state.reduction_of_dof = 0
       state.direction_maintenance_active = false

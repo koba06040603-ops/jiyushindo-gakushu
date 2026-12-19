@@ -1487,14 +1487,14 @@ v4CardApi.post('/batch-test', async (c) => {
 
     // 8アーキタイプ × 代表的な行動パターンのテストケース
     const archetypeParams: Record<string, { ca: number; es: number; sm: number; me: number; ax: number }> = {
-      'A_自律探究者': { ca: 85, es: 80, sm: 80, me: 90, ax: 15 },
-      'B_着実努力者': { ca: 55, es: 65, sm: 60, me: 65, ax: 30 },
-      'C_直感冒険者': { ca: 60, es: 70, sm: 35, me: 75, ax: 25 },
-      'D_慎重完璧者': { ca: 50, es: 40, sm: 55, me: 55, ax: 65 },
-      'E_社交学習者': { ca: 45, es: 65, sm: 40, me: 70, ax: 30 },
-      'F_不安定挑戦者': { ca: 40, es: 35, sm: 35, me: 50, ax: 55 },
-      'G_受動依存者': { ca: 25, es: 45, sm: 20, me: 30, ax: 40 },
-      'H_学習回避者': { ca: 15, es: 20, sm: 15, me: 10, ax: 80 },
+      'A_自律探究型': { ca: 85, es: 80, sm: 80, me: 90, ax: 15 },
+      'B_堅実努力型': { ca: 55, es: 65, sm: 60, me: 65, ax: 30 },
+      'C_直感冒険型': { ca: 60, es: 70, sm: 35, me: 75, ax: 25 },
+      'D_慎重完璧型': { ca: 50, es: 40, sm: 55, me: 55, ax: 65 },
+      'E_社交学習型': { ca: 45, es: 65, sm: 40, me: 70, ax: 30 },
+      'F_意欲先行型': { ca: 40, es: 35, sm: 35, me: 50, ax: 55 },
+      'G_伴走サポート型': { ca: 25, es: 45, sm: 20, me: 30, ax: 40 },
+      'H_学びの再開支援型': { ca: 15, es: 20, sm: 15, me: 10, ax: 80 },
     }
 
     // 行動パターン

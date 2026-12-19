@@ -2070,42 +2070,42 @@ async function renderTopPage() {
               <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
                 <div class="bg-gray-50 rounded-xl p-3 border hover:shadow-md transition text-center">
                   <span class="text-2xl block">🌟</span>
-                  <p class="text-xs font-bold text-gray-800 mt-1">A: 自律的達成者</p>
+                  <p class="text-xs font-bold text-gray-800 mt-1">A: 自律探究型</p>
                   <p class="text-[10px] text-gray-500">H高 G高 A高 E高</p>
                 </div>
                 <div class="bg-gray-50 rounded-xl p-3 border hover:shadow-md transition text-center">
                   <span class="text-2xl block">📚</span>
-                  <p class="text-xs font-bold text-gray-800 mt-1">B: 方略的学習者</p>
+                  <p class="text-xs font-bold text-gray-800 mt-1">B: 堅実努力型</p>
                   <p class="text-[10px] text-gray-500">H高 G高 A高 E低</p>
                 </div>
                 <div class="bg-gray-50 rounded-xl p-3 border hover:shadow-md transition text-center">
                   <span class="text-2xl block">🎯</span>
-                  <p class="text-xs font-bold text-gray-800 mt-1">C: 感覚的探究者</p>
+                  <p class="text-xs font-bold text-gray-800 mt-1">C: 直感冒険型</p>
                   <p class="text-[10px] text-gray-500">H高 G低 A低 E高</p>
                 </div>
                 <div class="bg-gray-50 rounded-xl p-3 border hover:shadow-md transition text-center">
                   <span class="text-2xl block">🔍</span>
-                  <p class="text-xs font-bold text-gray-800 mt-1">D: 内省的分析者</p>
+                  <p class="text-xs font-bold text-gray-800 mt-1">D: 慎重完璧型</p>
                   <p class="text-[10px] text-gray-500">H高 G低 A高 E低</p>
                 </div>
                 <div class="bg-gray-50 rounded-xl p-3 border hover:shadow-md transition text-center">
                   <span class="text-2xl block">💪</span>
-                  <p class="text-xs font-bold text-gray-800 mt-1">E: 挑戦的冒険者</p>
+                  <p class="text-xs font-bold text-gray-800 mt-1">E: 社交学習型</p>
                   <p class="text-[10px] text-gray-500">H低 G高 A低 E高</p>
                 </div>
                 <div class="bg-gray-50 rounded-xl p-3 border hover:shadow-md transition text-center">
                   <span class="text-2xl block">🌱</span>
-                  <p class="text-xs font-bold text-gray-800 mt-1">F: 協調的共感者</p>
+                  <p class="text-xs font-bold text-gray-800 mt-1">F: 意欲先行型</p>
                   <p class="text-[10px] text-gray-500">H低 G高 A低 E低</p>
                 </div>
                 <div class="bg-gray-50 rounded-xl p-3 border hover:shadow-md transition text-center">
                   <span class="text-2xl block">🤝</span>
-                  <p class="text-xs font-bold text-gray-800 mt-1">G: 受動的依存者</p>
+                  <p class="text-xs font-bold text-gray-800 mt-1">G: 伴走サポート型</p>
                   <p class="text-[10px] text-gray-500">H低 G低 A低 E低</p>
                 </div>
                 <div class="bg-gray-50 rounded-xl p-3 border hover:shadow-md transition text-center">
                   <span class="text-2xl block">🛡️</span>
-                  <p class="text-xs font-bold text-gray-800 mt-1">H: 不安定な学習者</p>
+                  <p class="text-xs font-bold text-gray-800 mt-1">H: 学びの再開支援型</p>
                   <p class="text-[10px] text-gray-500">H低 G低 A低 E低(不安高)</p>
                 </div>
               </div>
@@ -59568,7 +59568,7 @@ async function showTeacherSupportDashboard(curriculumId) {
     // アーキタイプ別集計
     var archCounts = {}
     var archEmojis = { 'A': '🌟', 'B': '📚', 'C': '🎯', 'D': '🔍', 'E': '💪', 'F': '🌱', 'G': '🤝', 'H': '🛡️' }
-    var archNames = { 'A': '自律的達成者', 'B': '方略的学習者', 'C': '感覚的探究者', 'D': '内省的分析者', 'E': '挑戦的冒険者', 'F': '協調的共感者', 'G': '受動的依存者', 'H': '不安定な学習者' }
+    var archNames = { 'A': '自律探究型', 'B': '堅実努力型', 'C': '直感冒険型', 'D': '慎重完璧型', 'E': '社交学習型', 'F': '意欲先行型', 'G': '伴走サポート型', 'H': '学びの再開支援型' }
     studentAnalyses.forEach(function(sa) {
       var aid = sa.v4_analysis?.archetype?.id || '?'
       if (!archCounts[aid]) archCounts[aid] = { count: 0, students: [] }
@@ -59999,7 +59999,7 @@ function buildGroupingSuggestion(archCounts) {
   var keys = Object.keys(archCounts)
   if (keys.length === 0) return '個別最適化コースが未生成のため、提案できません。'
   if (keys.includes('G') || keys.includes('H')) {
-    return '受動的依存者(G)や不安定な学習者(H)は、自律的達成者(A)や協調的共感者(F)と同じグループにすると相互支援が期待できます。'
+    return '伴走サポート型(G)や学びの再開支援型(H)は、自律探究型(A)や意欲先行型(F)と同じグループにすると相互支援が期待できます。'
   }
   return '各タイプが混在するグループを編成し、多様な視点での議論を促しましょう。'
 }
@@ -60017,7 +60017,7 @@ function buildImprovementHint(lowMotCount, lowCogCount, total) {
 // アーキタイプ詳細表示（クラス分布クリック時）
 function showArchetypeDetail(archetypeId) {
   var archEmojis = { 'A': '🌟', 'B': '📚', 'C': '🎯', 'D': '🔍', 'E': '💪', 'F': '🌱', 'G': '🤝', 'H': '🛡️' }
-  var archNames = { 'A': '自律的達成者', 'B': '方略的学習者', 'C': '感覚的探究者', 'D': '内省的分析者', 'E': '挑戦的冒険者', 'F': '協調的共感者', 'G': '受動的依存者', 'H': '不安定な学習者' }
+  var archNames = { 'A': '自律探究型', 'B': '堅実努力型', 'C': '直感冒険型', 'D': '慎重完璧型', 'E': '社交学習型', 'F': '意欲先行型', 'G': '伴走サポート型', 'H': '学びの再開支援型' }
   var guide = getVoiceGuide(archetypeId)
   alert(archEmojis[archetypeId] + ' ' + archNames[archetypeId] + '\n\n✅ 効果的な声かけ:\n' + guide.effective + '\n\n❌ 避けるべき声かけ:\n' + guide.avoid + '\n\n👀 観察ポイント:\n' + guide.observe)
 }

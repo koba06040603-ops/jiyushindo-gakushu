@@ -151,28 +151,28 @@ export function understandCurrentPresence(axes: FundamentalAxes): ArchetypeId {
   const me = axisLevel(axes.motivational_energy)
 
   // 設計書の8パターンとマッチング
-  // A: H H H H — 自律的探究者
+  // A: H H H H — 自律探究型
   if (ca === 'H' && es === 'H' && sm === 'H' && me === 'H') return 'A'
 
-  // H: L L L L — 学習回避者
+  // H: L L L L — 学びの再開支援型
   if (ca === 'L' && es === 'L' && sm === 'L' && me === 'L') return 'H'
 
-  // D: H L H L — 慎重な完璧主義者
+  // D: H L H L — 慎重完璧型
   if (ca === 'H' && es === 'L' && sm === 'H' && me === 'L') return 'D'
 
-  // B: M H M H — 堅実な努力家
+  // B: M H M H — 堅実努力型
   if (ca === 'M' && es === 'H' && sm === 'M' && me === 'H') return 'B'
 
-  // G: L M L L — 受動的依存者
+  // G: L M L L — 伴走サポート型
   if (ca === 'L' && es === 'M' && sm === 'L' && me === 'L') return 'G'
 
-  // E: M M M H — 社交的学習者
+  // E: M M M H — 社交学習型
   if (ca === 'M' && es === 'M' && sm === 'M' && me === 'H') return 'E'
 
-  // C: M H L M — 直感的冒険者
+  // C: M H L M — 直感冒険型
   if (ca === 'M' && es === 'H' && sm === 'L' && me === 'M') return 'C'
 
-  // F: L L L M — 不安定な挑戦者
+  // F: L L L M — 意欲先行型
   if (ca === 'L' && es === 'L' && sm === 'L' && me === 'M') return 'F'
 
   // 完全一致しない場合はファジーマッチング

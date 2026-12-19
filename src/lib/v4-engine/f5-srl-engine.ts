@@ -460,7 +460,7 @@ function computeForethoughtScaffold(
 
   // アーキタイプによる補正
   if (archetype === 'A' && goal_prompt_type !== 'none') {
-    // 自律的探究者は不要でも提供は最小限に
+    // 自律探究型は不要でも提供は最小限に
     goal_prompt_type = profile.forethought.goal_setting > 70 ? 'none' : 'example'
   }
   if (archetype === 'H' || archetype === 'G') {

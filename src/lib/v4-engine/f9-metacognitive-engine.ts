@@ -80,7 +80,7 @@ export function shouldPromptMetacognition(
   // 高レベル: プロンプト不要（自力でメタ認知できる）
   if (level === 'high') return false
 
-  // Type A: 自律的探究者 — メタ認知プロンプトは不要
+  // Type A: 自律探究型 — メタ認知プロンプトは不要
   if (archetype === 'A') return false
 
   // それ以外: メタ認知を促すプロンプトを有効化

@@ -220,8 +220,8 @@ export interface ArchetypeDescription {
 export const ARCHETYPES: Record<ArchetypeId, ArchetypeDescription> = {
   A: {
     id: 'A',
-    name_ja: '自律的探究者',
-    name_en: 'Autonomous Explorer',
+    name_ja: '自律探究型',
+    name_en: 'Self-Directed Explorer',
     presence: '知りたいことがあり、自分のやり方で進んでいる。夢中になっている。',
     perspectives: '舵取り(F5)が育ち、感情(F12)は安定し、方略(F6)を自分で選び、学びが自分のもの(F11)になっている。',
     response: 'この子のそばにいる。求められたら応じる。最善の応答は、邪魔をしないこと。',
@@ -230,8 +230,8 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDescription> = {
   },
   B: {
     id: 'B',
-    name_ja: '堅実な努力家',
-    name_en: 'Steady Worker',
+    name_ja: '堅実努力型',
+    name_en: 'Steady Striver',
     presence: 'コツコツと取り組んでいる。着実に前に進んでいる。',
     perspectives: '感情(F12)が安定し、動機(F8)のエネルギーがある。方略(F6)と舵取り(F5)は伸びしろがある。',
     response: '見守りながら、少しずつ高い方略への道を拓く。',
@@ -240,7 +240,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDescription> = {
   },
   C: {
     id: 'C',
-    name_ja: '直感的冒険者',
+    name_ja: '直感冒険型',
     name_en: 'Intuitive Adventurer',
     presence: '直感で動く。型にはまらない。面白いものに飛びつく。',
     perspectives: '感情(F12)は安定しているが、方略(F6)が未成熟。動機(F8)はあるが持続に課題。',
@@ -250,8 +250,8 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDescription> = {
   },
   D: {
     id: 'D',
-    name_ja: '慎重な完璧主義者',
-    name_en: 'Cautious Perfectionist',
+    name_ja: '慎重完璧型',
+    name_en: 'Careful Perfectionist',
     presence: '丁寧に考える力がある。でも「間違えたらどうしよう」が先に来る。それでも前に進もうとしている。',
     perspectives: '舵取り(F5)と方略(F6)はあるが、感情(F12)の不安が強く、有能感(F8)が揺らぎやすい。',
     response: '「間違えても大丈夫」を言葉ではなく体験で伝える。安心できる環境を。この子の慎重さは強み。',
@@ -260,7 +260,7 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDescription> = {
   },
   E: {
     id: 'E',
-    name_ja: '社交的学習者',
+    name_ja: '社交学習型',
     name_en: 'Social Learner',
     presence: '友達と一緒だと輝く。人との関わりの中で学ぶ。',
     perspectives: '関係性(F8)が高く、動機(F8)のエネルギーがある。認知(F5)と方略(F6)は中程度。',
@@ -270,8 +270,8 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDescription> = {
   },
   F: {
     id: 'F',
-    name_ja: '不安定な挑戦者',
-    name_en: 'Unstable Challenger',
+    name_ja: '意欲先行型',
+    name_en: 'Motivation-Led Challenger',
     presence: '挑戦したい気持ちはある。でも感情の波が大きい。良い時と悪い時の差が激しい。',
     perspectives: '感情(F12)の安定度が低く、不安(F4)が高い。方略(F6)の道具箱がまだ少ない。',
     response: '感情の安定を最優先に。良い波の時にそっと方略を渡す。',
@@ -280,8 +280,8 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDescription> = {
   },
   G: {
     id: 'G',
-    name_ja: '受動的依存者',
-    name_en: 'Passive Dependent',
+    name_ja: '伴走サポート型',
+    name_en: 'Guided Learner',
     presence: 'ノートを開いているが、鉛筆が動かない。でもこの子の中にも力はある。',
     perspectives: '舵取り(F5)がまだ小さく、学びが自分のもの(F11)になっていない。方略(F6)の道具箱が少ない。',
     response: '小さな「できた」の体験を丁寧に積む。「なぜ学ぶか」が自分事になる瞬間は、必ず来る。待つ。',
@@ -290,8 +290,8 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeDescription> = {
   },
   H: {
     id: 'H',
-    name_ja: '学習回避者',
-    name_en: 'Learning Avoider',
+    name_ja: '学びの再開支援型',
+    name_en: 'Learning Restart Support',
     presence: '机に伏せている。あるいは窓の外を見ている。でも、この子の中にも力はある。今は深く眠っている。',
     perspectives: '感情(F12)の安全が確保されていない可能性が高い。求めているもの(F8)のいずれもが満たされていない。',
     response: 'まず「ここにいていい」。安全を。小さな興味の芽を見逃さない。教師との連携が特に大切。',

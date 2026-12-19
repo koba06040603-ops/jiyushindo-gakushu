@@ -563,11 +563,11 @@ async function buildEvidenceSummary(db: D1Database) {
     const students = users.map((u: any) => {
       const stuAnswers = answers.filter((a: any) => a.student_id === u.id)
       const cr = stuAnswers.length > 0 ? stuAnswers.filter((a: any) => a.is_correct).length / stuAnswers.length : 0.5
-      let archetype = 'B', archetype_name = '堅実な努力家'
-      if (cr > 0.8) { archetype = 'A'; archetype_name = '自律的探究者' }
-      else if (cr > 0.6) { archetype = 'B'; archetype_name = '堅実な努力家' }
-      else if (cr > 0.4) { archetype = 'E'; archetype_name = '社交的学習者' }
-      else { archetype = 'D'; archetype_name = '慎重な完璧主義者' }
+      let archetype = 'B', archetype_name = '堅実努力型'
+      if (cr > 0.8) { archetype = 'A'; archetype_name = '自律探究型' }
+      else if (cr > 0.6) { archetype = 'B'; archetype_name = '堅実努力型' }
+      else if (cr > 0.4) { archetype = 'E'; archetype_name = '社交学習型' }
+      else { archetype = 'D'; archetype_name = '慎重完璧型' }
       return {
         id: u.id,
         name: anonymizeId(u.id),
@@ -876,7 +876,7 @@ function buildResearchData(answers: any[], sessions: any[], reflections: any[], 
 
   // === 12理論別比較分析 ===
   const archetypePerformance: any = {}
-  const archetypeLabels: any = { A: '自律的探究者', B: '堅実な努力家', C: '直感的冒険者', D: '慎重な完璧主義者', E: '社交的学習者', F: '不安定な挑戦者', G: '受動的依存者', H: '学習回避者' }
+  const archetypeLabels: any = { A: '自律探究型', B: '堅実努力型', C: '直感冒険型', D: '慎重完璧型', E: '社交学習型', F: '意欲先行型', G: '伴走サポート型', H: '学びの再開支援型' }
   const studentGroups: any = {}
   Object.keys(studentStats).forEach((sid: any) => {
     const s = studentStats[sid]
