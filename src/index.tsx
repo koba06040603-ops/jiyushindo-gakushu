@@ -62,6 +62,7 @@ import {
 import { AdaptiveLearningEngine } from './adaptive-learning'
 import { SchoolManagementSystem } from './school-management'
 import { AIContentGenerator } from './ai-content-generator'
+import { exampleLeaksAnswer } from './answer-leak-guard'
 import { buildQualityRules, buildQualityChecklist, buildReviseCardsPrompt } from './quality-rules'
 import { isProportionUnit, buildProportionSection, checkProportionCoverage, checkProportionQuality } from './proportion-unit'
 import { renderCardsPrintPage, renderCardsBodyForPrint, renderCheckTestForPrint, renderOptionalForPrint, renderGuideForPrint, wrapPrintDocument, renderHintCardsPage, GUIDE_COURSE_BLURB } from './print-cards'
@@ -6608,6 +6609,20 @@ ${getMikataKangaekata(subject) ? `\n【この教科の「見方・考え方」�
     }
     
     const newCards = JSON.parse(jsonMatch[0])
+
+    // ★ 例題に本題の答え（別表記を含む）が混入したカードは例題3項目を空にして保存（機械検査）
+    for (const nc of newCards) {
+      const lk = exampleLeaksAnswer(
+        { problem: nc.example_problem, solution: nc.example_solution },
+        [nc.correct_answer, nc.answer]
+      )
+      if (lk.leaked) {
+        console.warn(`⚠️ 再生成: card_number=${nc.card_number} の例題に答えが混入 (${lk.matched.join(', ')}) → 例題を空にして保存`)
+        nc.example_problem = ''
+        nc.example_solution = ''
+        nc.example_answer = ''
+      }
+    }
     
     // DBに追加
     const validDifficulties = ['easy', 'standard', 'hard']
@@ -18844,9 +18859,9 @@ ${candidateBlock}
 - 本問題の答えの「前提知識」「構成要素」「関連概念」を問う問題にすること
 - 例題を解けば、本問題の答えに自然とたどり着けるような流れにすること
 - 例題の答えは「${mainAnswer}」と異なる値にすること
-- ★★★ 最重要: 例題の問題文の中に、本問題の答え「${mainAnswer}」に関連するキーワードや文脈を必ず含めること ★★★
-  → 例: 本問題の答えが「フィヨルド」なら、例題文に「フィヨルドを作った〜」「フィヨルドのような入り組んだ海岸〜」等を入れる
-  → これにより、例題を読むだけで「${mainAnswer}」という言葉に触れ、本問題のヒントになる
+- ★★★ 最重要: 例題の問題文・解き方に、本問題の答え「${mainAnswer}」そのもの・別表記・一部の語を入れないこと ★★★
+  → 答えを例題で示すと、本問題の答えがそのまま見えてしまう。答えに関連する『別の知識』だけを問うこと
+  → 例: 本問題の答えが「大韓民国」なら、例題は「首都をピョンヤンとする国」のような答えを含まない問いにはせず、『朝鮮半島の北側にある国の名前』など答えと無関係な別の国・地域の知識を問う
 - ★★★ 例題の解き方（example_solution）の最後に「この知識は次の問題を解くヒントになるよ！」等の一文を必ず添え、本問題への橋渡しを明確にすること ★★★
 - ★★★ 最重要: 例題の解き方（example_solution）の中に本問題の答え「${mainAnswer}」を直接書かないこと。「次の問題のヒントになるよ！」等の間接的な表現のみ使うこと ★★★
 
@@ -18894,8 +18909,8 @@ ${candidateBlock}
 
 以下のJSON形式で回答してください：
 {
-  "example_problem": "例題の問題文（1〜2文。★必ず本問題の答え'${mainAnswer}'に関連するキーワードを含めること★。問い方は本問題と異なること。★★★最重要: この問題文に対してexample_answerが『正解』になるように作ること★★★）",
-  "example_solution": "解き方の説明（★本問題の答え'${mainAnswer}'を直接書かないこと★。最後に『この知識は次の問題を解くヒントになるよ！』等を添える）",
+  "example_problem": "例題の問題文（1〜2文。★本問題の答え'${mainAnswer}'（別表記・一部の語を含む）を絶対に入れないこと★。問い方は本問題と異なること。★★★最重要: この問題文に対してexample_answerが『正解』になるように作ること★★★）",
+  "example_solution": "解き方の説明（★本問題の答え'${mainAnswer}'（別表記・一部の語を含む）を絶対に書かないこと★。最後に『この知識は次の問題を解くヒントになるよ！』等を添える）",
   "example_answer": "例題の答え（★★★example_problemの問いに対する正しい回答であること。${mainAnswer}とは異なるが同じトピックの関連語。問い→答えの論理的つながりを必ず確認★★★）"
 }`
 
@@ -19007,6 +19022,16 @@ ${candidateBlock}
     }
 
     // 禁止語チェック（「北アメリカ」「北米」は例題に使わない。プロンプトだけでは守られなかったため機械的に検査）
+    // ★ 答え混入の機械検査（問題文・解き方に本題の答えや別表記が入っていれば失敗させ、再試行に回す）
+    const leakCheck = exampleLeaksAnswer(
+      { problem: result.example_problem, solution: result.example_solution },
+      [mainAnswer, card.answer, card.correct_answer]
+    )
+    if (leakCheck.leaked) {
+      console.warn(`🔧 例題修正失敗[answer-leak]: 例題に本題の答えが混入 (${leakCheck.matched.join(', ')}) → ${(result.example_problem || '').slice(0, 100)}`)
+      return c.json({ success: false, error: `example leaks answer: ${leakCheck.matched.join(', ')}` })
+    }
+
     const bannedExampleTerms = ['北アメリカ', '北米']
     const exampleTextAll = `${result.example_problem || ''} ${result.example_solution || ''} ${result.example_answer || ''}`
     if (bannedExampleTerms.some(t => exampleTextAll.includes(t))) {
@@ -20774,7 +20799,21 @@ app.post('/api/curriculum/save-generated', async (c) => {
             }
           }
           
-          // ai_teacher_message/advice から答えを除去
+          // ★ 例題に本題の答え（別表記を含む）が混入していれば例題3項目をクリア（機械検査。修正APIで作り直す）
+        {
+          const lk = exampleLeaksAnswer(
+            { problem: s(card.example_problem), solution: s(card.example_solution) },
+            [answerText, ...variants]
+          )
+          if (lk.leaked) {
+            console.warn(`⚠️ カード${ci + 1}: 例題に答えが混入 (${lk.matched.join(', ')}) → 例題全体をクリアして修正APIに委ねる`)
+            card.example_answer = ''
+            card.example_problem = ''
+            card.example_solution = ''
+          }
+        }
+
+        // ai_teacher_message/advice から答えを除去
           const stripAns = (text: string): string => {
             if (!text) return text
             let result = text
