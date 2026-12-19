@@ -1356,7 +1356,7 @@ ${template.elaboration ? `- 精緻化プロンプト（各カードの最後に�
 
     // Gemini API呼び出し（gemini-helium → 3.7 Flash → 3.5 Flash の順でフォールバック）
     // gemini-helium は思考レベルを medium に固定する。既定の high のままだと思考が出力枠を使い切り
-    // JSON が途中で切れる（2026-12-19 実測: high 2/6 失敗、medium 6/6 成功）。
+    // JSON が途中で切れる（2026-12-19 実測: high 7回中2回失敗、medium 6回すべて成功）。
     const v4Models = ['gemini-helium', 'gemini-3.7-flash', 'gemini-3.5-flash']
     let geminiResponse: Response | null = null
     let lastError: string = ''
