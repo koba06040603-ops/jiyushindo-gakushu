@@ -1940,7 +1940,7 @@ async function renderTopPage() {
               <div class="bg-purple-50 border-2 border-purple-300 rounded-xl p-2 md:p-3 text-center min-w-[100px]">
                 <i class="fas fa-brain text-purple-600 text-lg block mb-0.5"></i>
                 <span class="text-xs font-bold text-purple-800 block">v4統合エンジン</span>
-                <p class="text-[10px] text-gray-500">4基幹軸（児童の学び方を測る4つの指標）→8タイプ分類</p>
+                <p class="text-[10px] text-gray-500">5つの基幹軸のうち4軸（認知・感情・方略・動機）→8タイプ分類</p>
               </div>
               <i class="fas fa-arrow-right text-gray-300 text-sm"></i>
               <div class="bg-orange-50 border-2 border-orange-300 rounded-xl p-2 md:p-3 text-center min-w-[100px]">
@@ -2036,11 +2036,11 @@ async function renderTopPage() {
           <!-- 4基幹軸→8アーキタイプ -->
           <details>
             <summary class="cursor-pointer text-sm font-bold text-indigo-800 hover:text-indigo-600 transition flex items-center gap-2">
-              <i class="fas fa-chart-bar"></i>4基幹軸（児童の学びの特性を測る4つの中心指標）と8つの学習者タイプ（クリックで詳細を表示）
+              <i class="fas fa-chart-bar"></i>5つの基幹軸のうち4軸（認知・感情・方略・動機）と8つの学習者タイプ（クリックで詳細を表示）
               <i class="fas fa-chevron-down text-xs text-gray-400"></i>
             </summary>
             <div class="mt-3">
-              <p class="text-xs text-gray-600 mb-3">12理論のプロファイル値から以下の<strong>4つの基幹軸スコア</strong>（きかんじくスコア：児童の学び方の特性を0-100で数値化した中心指標）を算出し、その組み合わせで8つの学習者アーキタイプ（学習者タイプ）に分類します。</p>
+              <p class="text-xs text-gray-600 mb-3">12理論のプロファイル値から以下の<strong>5つの基幹軸のうち4軸のスコア</strong>（きかんじくスコア：児童の学び方の特性を0-100で数値化した中心指標）を算出し、その組み合わせで8つの学習者アーキタイプ（学習者タイプ）に分類します。</p>
               <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
                 <div class="bg-blue-50 rounded-xl p-3 text-center border border-blue-200">
                   <span class="text-2xl block mb-1">🧠</span>
@@ -59853,8 +59853,8 @@ async function showTeacherSupportDashboard(curriculumId) {
         
         // 4基幹軸の説明
         '<div class="bg-white rounded-xl border-2 border-indigo-200 p-4">' +
-          '<h4 class="font-bold text-indigo-800 mb-3"><i class="fas fa-chart-bar mr-2"></i>4基幹軸とアーキタイプ分類</h4>' +
-          '<p class="text-xs text-gray-600 mb-3">12理論のプロファイルから4つの基幹軸スコア（きかんじくスコア：児童の学びの特性を0-100で数値化した中心指標）を算出し、その組み合わせで8つの学習者アーキタイプに分類します。</p>' +
+          '<h4 class="font-bold text-indigo-800 mb-3"><i class="fas fa-chart-bar mr-2"></i>5つの基幹軸のうち4軸とアーキタイプ分類</h4>' +
+          '<p class="text-xs text-gray-600 mb-3">12理論のプロファイルから5つの基幹軸のうち4軸のスコア（きかんじくスコア：児童の学びの特性を0-100で数値化した中心指標）を算出し、その組み合わせで8つの学習者アーキタイプに分類します。</p>' +
           '<div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">' +
             '<div class="bg-blue-50 rounded-lg p-3 text-center"><span class="text-2xl block mb-1">🧠</span><span class="text-xs font-bold text-blue-800">認知的自律性 (H)</span><p class="text-xs text-blue-600 font-bold">（自分の力で「わかった！」となれる力）</p><p class="text-xs text-gray-500 mt-0.5">F2多元知能 + F5自己調整 + F9メタ認知 + F10領域学習</p></div>' +
             '<div class="bg-green-50 rounded-lg p-3 text-center"><span class="text-2xl block mb-1">💚</span><span class="text-xs font-bold text-green-800">情緒的安定性 (G)</span><p class="text-xs text-green-600 font-bold">（「失敗しても大丈夫」と思える心の安心感）</p><p class="text-xs text-gray-500 mt-0.5">F4不安(逆) + F8動機 + F12感情調整</p></div>' +
