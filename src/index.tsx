@@ -46213,7 +46213,7 @@ ${testPrepData.feedbackSummary ? `【テスト対策の振り返り】\n${testPr
       curriculum_info: { subject: curriculum.subject, unit_name: curriculum.unit_name, grade: curriculum.grade },
       // v4分析結果（教師に表示）
       v4_analysis: {
-        archetype: { id: v4Result.archetype, name_ja: arch.name_ja, name_en: arch.name_en, presence: arch.presence },
+        archetype: { id: v4Result.archetype, name_ja: arch.name_ja, presence: arch.presence },
         axes: v4Result.axes,
         affect_state: v4Result.affectState ?? 'normal',
         template: {
@@ -46426,7 +46426,7 @@ app.post('/api/teacher/publish-personalized-course', async (c) => {
         const v4Template = v4_analysis?.template || {}
         const v4Section = v4_analysis ? `
 【★ この児童の12理論統合分析結果 ★】
-- 学習タイプ: ${v4Arch.name_ja || '不明'}（${v4Arch.name_en || ''}）
+- 学習タイプ: ${v4Arch.name_ja || '不明'}
 - タイプの特徴: ${v4Arch.presence || ''}
 - 認知的自律性: ${v4Axes.cognitive_autonomy || 50}/100
 - 情緒的安定性: ${v4Axes.emotional_stability || 50}/100
@@ -47061,7 +47061,7 @@ app.post('/api/teacher/backfill-v4-analysis/:courseId', async (c) => {
     
     // v4分析結果を構築
     const v4Analysis = {
-      archetype: { id: v4Result.archetype, name_ja: arch.name_ja, name_en: arch.name_en, presence: arch.presence },
+      archetype: { id: v4Result.archetype, name_ja: arch.name_ja, presence: arch.presence },
       axes: v4Result.axes,
       affect_state: v4Result.affectState ?? 'normal',
       template: {
@@ -47102,7 +47102,7 @@ app.post('/api/teacher/backfill-v4-analysis/:courseId', async (c) => {
         
         const miniPrompt = `以下の児童データに基づいて、簡潔な分析を出力してください。
 
-児童の学習タイプ: ${arch.name_ja}（${arch.name_en}）
+児童の学習タイプ: ${arch.name_ja}
 タイプの特徴: ${arch.presence}
 認知的自律性: ${v4Result.axes.cognitive_autonomy}/100
 情緒的安定性: ${v4Result.axes.emotional_stability}/100

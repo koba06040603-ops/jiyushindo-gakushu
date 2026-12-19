@@ -57405,7 +57405,6 @@ function showPersonalizedCourseReview(data) {
                 <span class="text-3xl">${archEmojis[arch.id] || '🧠'}</span>
                 <div>
                   <span class="text-lg font-bold text-indigo-800">タイプ${arch.id}: ${arch.name_ja || '不明'}</span>
-                  <span class="text-xs bg-indigo-100 text-indigo-600 px-2 py-0.5 rounded-full ml-2">${arch.name_en || ''}</span>
                   <p class="text-xs text-gray-600 mt-1">${arch.presence || ''}</p>
                 </div>
               </div>
@@ -58807,7 +58806,6 @@ async function showPersonalizedCourseGuide(courseId, courseNameOrCurriculumId, m
                 <div class="flex-1">
                   <div class="flex items-center gap-2 mb-1">
                     <span class="text-lg font-bold text-indigo-800">タイプ${archId}: ${arch.name_ja || '不明'}</span>
-                    <span class="text-xs bg-indigo-100 text-indigo-600 px-2 py-0.5 rounded-full">${arch.name_en || ''}</span>
                   </div>
                   <p class="text-sm text-gray-700">${arch.presence || ''}</p>
                 </div>

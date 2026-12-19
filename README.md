@@ -306,10 +306,10 @@ SE米田氏のセキュリティレビューで指摘された全項目につい
 | # | テスト | 結果 | 詳細 |
 |---|-------|------|------|
 | 1 | GET /api/v4/archetypes | ✅ | 8アーキタイプ |
-| 2 | GET adaptive-next (v4統合) | ✅ | archetype=受動的依存者, channel=visual, zpd=30% |
+| 2 | GET adaptive-next (v4統合) | ✅ | archetype=伴走サポート型, channel=visual, zpd=30% |
 | 3 | POST batch-test (24ケース) | ✅ | 15ms |
-| 4 | POST card/profile | ✅ | archetype=受動的依存者, axes={ca:51.25, es:50, sm:48.5, me:38} |
-| 5 | POST v4/compute | ✅ | archetype=直感的冒険者, 5ms |
+| 4 | POST card/profile | ✅ | archetype=伴走サポート型, axes={ca:51.25, es:50, sm:48.5, me:38} |
+| 5 | POST v4/compute | ✅ | archetype=直感冒険型, 5ms |
 | 6 | POST v4/diagnose (危機的) | ✅ | 2リスク, 2介入 |
 | 7 | POST v4/analyze | ✅ | 12エンジン |
 | 8 | GET v4/schema | ✅ | 5エンドポイント |

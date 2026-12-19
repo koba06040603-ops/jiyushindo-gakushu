@@ -522,7 +522,6 @@ v4Api.post('/analyze', async (c) => {
         archetype: {
           id: archetype,
           name_ja: ARCHETYPES[archetype].name_ja,
-          name_en: ARCHETYPES[archetype].name_en,
           presence: ARCHETYPES[archetype].presence,
         },
         axes,
@@ -759,7 +758,6 @@ v4Api.get('/archetypes', (c) => {
   const archetypes = Object.values(ARCHETYPES).map(a => ({
     id: a.id,
     name_ja: a.name_ja,
-    name_en: a.name_en,
     presence: a.presence,
     perspectives: a.perspectives,
     response: a.response,

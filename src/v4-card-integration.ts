@@ -834,7 +834,7 @@ export function buildV4PromptSection(
 
   return `
 【★ v4統合制御エンジンによる個別最適化指示 ★】
-この児童は12の理論的視座による分析の結果、「${arch.name_ja}」(${arch.name_en}) タイプです。
+この児童は12の理論的視座による分析の結果、「${arch.name_ja}」タイプです。
 ${arch.presence}
 
 ■ 基幹軸スコア
