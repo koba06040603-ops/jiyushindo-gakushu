@@ -158,6 +158,9 @@ export { ProgressWebSocket } from './websocket'
 // 【品質重視】カード生成・問題生成・コース生成など、教育品質が直結するタスク
 // gemini-3.7-flash: 17秒・品質54.9/60。3.5-flash比で 2.9倍高速かつ同等以上の品質
 const GEMINI_MODEL_QUALITY = 'gemini-3.7-flash'
+// 【学習カード生成】2026-12-19 実測で採用: gemini-helium（公式推奨の後継・同価格帯で高速）
+// 思考レベルは medium に固定すること（high のままだと思考が出力枠を使い切り JSON が切れる）
+const GEMINI_MODEL_CARDS = 'gemini-helium'
 
 // 【バランス】採点・要約・レポートなど中量タスク（品質最上位・やや低速）
 const GEMINI_MODEL_BALANCED = 'gemini-3.8-flash'
@@ -6584,13 +6587,13 @@ ${getMikataKangaekata(subject) ? `\n【この教科の「見方・考え方」�
 - JSON配列のみを返すこと（説明文不要）`
 
     const geminiResponse = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_QUALITY}:generateContent?key=${GEMINI_API_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_CARDS}:generateContent?key=${GEMINI_API_KEY}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.7, maxOutputTokens: 8192 }
+          generationConfig: { temperature: 0.7, maxOutputTokens: 16384, thinkingConfig: { thinkingLevel: 'medium' } }
         })
       }
     )

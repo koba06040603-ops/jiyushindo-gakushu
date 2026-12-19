@@ -1354,11 +1354,19 @@ ${template.elaboration ? `- 精緻化プロンプト（各カードの最後に�
 ※ v4の制御パラメータに忠実に従ってください
 `
 
-    // Gemini API呼び出し（3.7 Flash（カード生成の採用モデル）→ 3.5 Flash → 3 Flash Preview の順でフォールバック）
-    const v4Models = ['gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash']
+    // Gemini API呼び出し（gemini-helium → 3.7 Flash → 3.5 Flash の順でフォールバック）
+    // gemini-helium は思考レベルを medium に固定する。既定の high のままだと思考が出力枠を使い切り
+    // JSON が途中で切れる（2026-12-19 実測: high 2/6 失敗、medium 6/6 成功）。
+    const v4Models = ['gemini-helium', 'gemini-3.7-flash', 'gemini-3.5-flash']
     let geminiResponse: Response | null = null
     let lastError: string = ''
     for (const m of v4Models) {
+      const genConfig: Record<string, unknown> = {
+        temperature: 0.7,
+        maxOutputTokens: 16384,
+        responseMimeType: 'application/json',
+      }
+      if (m === 'gemini-helium') genConfig.thinkingConfig = { thinkingLevel: 'medium' }
       const resp = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${apiKey}`,
         {
@@ -1366,7 +1374,7 @@ ${template.elaboration ? `- 精緻化プロンプト（各カードの最後に�
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.7, maxOutputTokens: 8000, responseMimeType: 'application/json' },
+            generationConfig: genConfig,
           }),
         }
       )
