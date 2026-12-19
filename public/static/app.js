@@ -1897,7 +1897,7 @@ async function renderTopPage() {
               </div>
               <div class="text-center">
                 <p class="text-xs font-bold text-gray-700 mb-2">8つの学びの姿（アーキタイプマップ）</p>
-                <a href="/static/images/archetype-map.png" target="_blank"><img src="/static/images/archetype-map.png" alt="8つの学びの姿 — アーキタイプマップ" class="rounded-xl shadow-lg w-full cursor-pointer hover:shadow-2xl hover:scale-[1.02] transition" /></a>
+                <a href="/static/images/archetype-map.png?v=20261219b" target="_blank"><img src="/static/images/archetype-map.png?v=20261219b" alt="8つの学びの姿 — アーキタイプマップ" class="rounded-xl shadow-lg w-full cursor-pointer hover:shadow-2xl hover:scale-[1.02] transition" /></a>
               </div>
               <div class="text-center md:col-span-2">
                 <p class="text-xs font-bold text-gray-700 mb-2">12理論の因果関係マップ（クリックで拡大）</p>
@@ -1905,7 +1905,7 @@ async function renderTopPage() {
               </div>
               <div class="text-center md:col-span-2">
                 <p class="text-xs font-bold text-gray-700 mb-2">統合制御パラメータ算出フロー（クリックで拡大）</p>
-                <a href="/static/images/parameter-flow.png" target="_blank"><img src="/static/images/parameter-flow.png" alt="統合制御パラメータ算出フロー" class="rounded-xl shadow-lg w-full max-w-3xl mx-auto cursor-pointer hover:shadow-2xl hover:scale-[1.02] transition" /></a>
+                <a href="/static/images/parameter-flow.png?v=20261219b" target="_blank"><img src="/static/images/parameter-flow.png?v=20261219b" alt="統合制御パラメータ算出フロー" class="rounded-xl shadow-lg w-full max-w-3xl mx-auto cursor-pointer hover:shadow-2xl hover:scale-[1.02] transition" /></a>
               </div>
             </div>
           </details>
