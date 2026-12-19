@@ -1354,8 +1354,8 @@ ${template.elaboration ? `- 精緻化プロンプト（各カードの最後に�
 ※ v4の制御パラメータに忠実に従ってください
 `
 
-    // Gemini API呼び出し（3.5 Flash GA → 3 Flash Preview の順でフォールバック）
-    const v4Models = ['gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash']
+    // Gemini API呼び出し（3.7 Flash（カード生成の採用モデル）→ 3.5 Flash → 3 Flash Preview の順でフォールバック）
+    const v4Models = ['gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash']
     let geminiResponse: Response | null = null
     let lastError: string = ''
     for (const m of v4Models) {
