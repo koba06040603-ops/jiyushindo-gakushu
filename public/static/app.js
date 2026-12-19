@@ -1905,7 +1905,7 @@ async function renderTopPage() {
               </div>
               <div class="text-center md:col-span-2">
                 <p class="text-xs font-bold text-gray-700 mb-2">統合制御パラメータ算出フロー（クリックで拡大）</p>
-                <a href="/static/images/parameter-flow.png?v=20261219b" target="_blank"><img src="/static/images/parameter-flow.png?v=20261219b" alt="統合制御パラメータ算出フロー" class="rounded-xl shadow-lg w-full max-w-3xl mx-auto cursor-pointer hover:shadow-2xl hover:scale-[1.02] transition" /></a>
+                <a href="/static/images/parameter-flow.png?v=20261219c" target="_blank"><img src="/static/images/parameter-flow.png?v=20261219c" alt="統合制御パラメータ算出フロー" class="rounded-xl shadow-lg w-full max-w-3xl mx-auto cursor-pointer hover:shadow-2xl hover:scale-[1.02] transition" /></a>
               </div>
             </div>
           </details>
