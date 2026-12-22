@@ -62,7 +62,7 @@ import {
 import { AdaptiveLearningEngine } from './adaptive-learning'
 import { SchoolManagementSystem } from './school-management'
 import { AIContentGenerator } from './ai-content-generator'
-import { exampleLeaksAnswer, exampleOverlapsMain } from './answer-leak-guard'
+import { exampleLeaksAnswer, exampleOverlapsMain, findAnswerLeaks } from './answer-leak-guard'
 import { buildNb2Prompt, parseAndValidateNb2, NB2_TEMPLATE_TYPES, type Nb2TemplateType } from './nb2-templates'
 import { buildQualityRules, buildQualityChecklist, buildReviseCardsPrompt } from './quality-rules'
 import { isProportionUnit, buildProportionSection, checkProportionCoverage, checkProportionQuality } from './proportion-unit'
@@ -24010,9 +24010,48 @@ app.put('/api/card/:cardId', async (c) => {
       }
     }
     
+    // 問題文・例題文の編集は教師・管理者のみ。保存前に答えの混入を検査する。
+    const CONTENT_EDIT_FIELDS = ['problem_text', 'example_problem', 'example_solution']
+    if (CONTENT_EDIT_FIELDS.some((f) => f in updates)) {
+      const authUser = c.get('user') as any
+      const role = authUser?.role || ''
+      if (role !== 'teacher' && role !== 'admin') {
+        return c.json({ success: false, error: '問題文・例題文の編集は教師・管理者のみ可能です' }, 403)
+      }
+      const cur = await env.DB.prepare(
+        `SELECT problem_text, example_problem, example_solution, example_answer, correct_answer, answer FROM learning_cards WHERE card_id = ?`
+      ).bind(cardId).first() as any
+      if (!cur) {
+        return c.json({ success: false, error: 'カードが見つかりません' }, 404)
+      }
+      const trueAnswers = [cur.correct_answer, cur.answer]
+      const nextProblem = 'problem_text' in updates ? String(updates.problem_text ?? '') : String(cur.problem_text ?? '')
+      const nextExProblem = 'example_problem' in updates ? String(updates.example_problem ?? '') : String(cur.example_problem ?? '')
+      const nextExSolution = 'example_solution' in updates ? String(updates.example_solution ?? '') : String(cur.example_solution ?? '')
+      const leaks: string[] = []
+      // 例題（問題文・解き方）に本題の答えが入っていないか
+      if ('example_problem' in updates || 'example_solution' in updates) {
+        const r = exampleLeaksAnswer({ problem: nextExProblem, solution: nextExSolution }, trueAnswers)
+        leaks.push(...r.matched.map((m) => `例題に本題の答え「${m}」`))
+      }
+      // 本題文に例題の答えが入っていないか（例: 本題文に「ハングル」）
+      if ('problem_text' in updates) {
+        const r = findAnswerLeaks(nextProblem, [cur.example_answer])
+        leaks.push(...r.matched.map((m) => `本題文に例題の答え「${m}」`))
+      }
+      if (leaks.length > 0) {
+        return c.json({
+          success: false,
+          error: '答えの混入が見つかったため保存できません。答えの語を取り除いてから保存してください。',
+          matched: leaks
+        }, 400)
+      }
+    }
+
     // 更新可能なフィールド
     const allowedFields = [
       'card_title',
+      'problem_text',
       'problem_description',
       'answer',
       'problem_image_url',

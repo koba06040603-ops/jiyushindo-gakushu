@@ -6834,6 +6834,69 @@ window.resetCardProgress = resetCardProgress
 // ============================================
 // 学習カードページ
 // ============================================
+// ─────────────────────────────────────────────
+// 問題文・例題文の編集（教師・管理者のみ。生徒画面には出さない）
+// ─────────────────────────────────────────────
+function cardTextBlockHtml(cardId, field, raw, preClass, preStyle) {
+  const key = cardId + '-' + field
+  window._cardTextRaw = window._cardTextRaw || {}
+  window._cardTextRaw[key] = raw || ''
+  const canEdit = canEditEnvironmentItems()
+  const editBtn = canEdit
+    ? `<button type="button" onclick="startCardTextEdit(${cardId}, '${field}')" class="mt-2 text-xs text-indigo-600 hover:text-indigo-800 underline"><i class="fas fa-edit mr-1"></i>編集（教師・管理者）</button>`
+    : ''
+  const editArea = canEdit
+    ? `<div id="card-text-edit-${key}" class="hidden mt-2">
+         <textarea id="card-text-input-${key}" rows="6" class="w-full border-2 border-indigo-300 rounded-lg p-3 text-base"></textarea>
+         <div class="mt-2 flex gap-2">
+           <button type="button" onclick="saveCardTextEdit(${cardId}, '${field}')" class="bg-indigo-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold">保存</button>
+           <button type="button" onclick="cancelCardTextEdit(${cardId}, '${field}')" class="bg-gray-200 text-gray-700 px-4 py-1.5 rounded-lg text-sm">キャンセル</button>
+         </div>
+         <p class="text-xs text-gray-500 mt-1">本題の答えや例題の答えの語は入れないでください（保存時に検査します）。</p>
+       </div>`
+    : ''
+  return `<div id="card-text-view-${key}"><pre class="${preClass}" style="${preStyle}">${formatText(raw || '')}</pre>${editBtn}</div>${editArea}`
+}
+
+window.startCardTextEdit = function (cardId, field) {
+  if (!canEditEnvironmentItems()) { alert('教師・管理者のみ編集できます'); return }
+  const key = cardId + '-' + field
+  const view = document.getElementById('card-text-view-' + key)
+  const edit = document.getElementById('card-text-edit-' + key)
+  const input = document.getElementById('card-text-input-' + key)
+  if (!view || !edit || !input) return
+  input.value = (window._cardTextRaw && window._cardTextRaw[key]) || ''
+  view.classList.add('hidden')
+  edit.classList.remove('hidden')
+  input.focus()
+}
+
+window.cancelCardTextEdit = function (cardId, field) {
+  const key = cardId + '-' + field
+  const view = document.getElementById('card-text-view-' + key)
+  const edit = document.getElementById('card-text-edit-' + key)
+  if (view) view.classList.remove('hidden')
+  if (edit) edit.classList.add('hidden')
+}
+
+window.saveCardTextEdit = async function (cardId, field) {
+  if (!canEditEnvironmentItems()) { alert('教師・管理者のみ編集できます'); return }
+  const key = cardId + '-' + field
+  const input = document.getElementById('card-text-input-' + key)
+  if (!input) return
+  const value = input.value.trim()
+  if (field === 'problem_text' && !value) { alert('問題文は空にできません'); return }
+  try {
+    await axios.put('/api/card/' + cardId, { [field]: value })
+    alert('保存しました')
+    loadCardPage(cardId)
+  } catch (e) {
+    const data = (e.response && e.response.data) || {}
+    const detail = Array.isArray(data.matched) && data.matched.length ? '\n' + data.matched.join('\n') : ''
+    alert((data.error || '保存に失敗しました') + detail)
+  }
+}
+
 async function loadCardPage(cardId) {
   state.currentView = 'card'
   state.selectedCard = cardId
@@ -7182,7 +7245,7 @@ async function loadCardPage(cardId) {
                   <button onclick="try{if(typeof window.speakNB2NarrationAI==='function'){window.speakNB2NarrationAI(${card.card_id || card.id || 0},'example')}else if(typeof window.speakNB2Explanation==='function'){window.speakNB2Explanation(${card.card_id || card.id || 0})}else{alert('音声機能を読み込み中です')}}catch(e){alert('音声エラー:'+e.message)}" id="nb2-speak-btn-example-${card.card_id || card.id || 0}" class="ml-auto bg-gradient-to-r from-green-500 to-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow hover:shadow-md transition"><i class="fas fa-volume-up mr-1"></i>🔊 音声解説</button>
                 </h3>
                 <div class="bg-yellow-50 rounded-lg p-4 mb-4">
-                  <pre class="card-content text-gray-800 whitespace-pre-wrap font-sans font-bold">${formatText(card.example_problem)}</pre>
+                  ${cardTextBlockHtml(card.card_id || card.id || 0, 'example_problem', card.example_problem || '', 'card-content text-gray-800 whitespace-pre-wrap font-sans font-bold', '')}
                   <div id="example-diagram-card-${card.card_id || card.id || 0}" class="mt-2">
                     ${card.example_image_url ? exampleImageHtml(card.card_id || card.id || 0, card.example_image_url, '例題の図') : exampleEmptyHtml(card.card_id || card.id || 0)}
                   </div>
@@ -7224,7 +7287,7 @@ async function loadCardPage(cardId) {
                   <button onclick="readCardAloud()" class="bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold px-2 py-1 rounded-full cursor-pointer transition shadow-sm" title="問題を読み上げる"><i class="fas fa-volume-up mr-1" id="tts-icon-main"></i>🔊 読み上げ</button>
                   <span class="bg-orange-400 text-white text-xs font-bold px-2 py-1 rounded-full"><i class="fas fa-question-circle mr-1"></i>よく読もう</span>
                 </div>
-                <pre class="card-content text-gray-900 whitespace-pre-wrap font-sans leading-loose font-bold" style="font-size: 1.4em;">${formatText(card.problem_text || card.problem_content || card.problem_description || '')}</pre>
+                ${cardTextBlockHtml(card.card_id || card.id || 0, 'problem_text', card.problem_text || card.problem_content || card.problem_description || '', 'card-content text-gray-900 whitespace-pre-wrap font-sans leading-loose font-bold', 'font-size: 1.4em;')}
               </div>
               
               <!-- 問題の説明（problem_descriptionがproblem_textと異なる場合） -->
@@ -7256,13 +7319,16 @@ async function loadCardPage(cardId) {
                 <span class="ml-auto bg-green-500 text-white text-xs font-bold px-2 py-1 rounded-full flex-shrink-0">▶ タップ</span>
               </div>
               
-              <!-- 図の説明 -->
-              ${card._image_description ? `
+              <!-- 図の説明（答え・解説・問題文を含まない短い説明のみ表示） -->
+              ${(() => {
+                const figCaption = sanitizeMediaCaption(card._image_description || '')
+                return figCaption ? `
                 <div class="bg-blue-50 border-l-3 border-blue-400 p-3 rounded mb-4 flex items-center gap-3">
                   <i class="fas fa-image text-blue-500"></i>
-                  <span class="text-blue-800 text-sm"><strong>🖼 図：</strong>${card._image_description}</span>
+                  <span class="text-blue-800 text-sm"><strong>🖼 図：</strong>${escapeHtmlSafe(figCaption)}</span>
                 </div>
-              ` : ''}
+                ` : ''
+              })()}
               
               <!-- 問題画像/動画/音声 -->
               ${card.problem_image_url ? 
@@ -43536,12 +43602,15 @@ window.isAudioUrl = isAudioUrl
 // メディアURLに応じた表示HTMLを生成（カード用）
 // 図のキャプション用: 答え・解説・ヒント図ルールなどの生成指示を除き、短い説明だけを返す。
 // 長い場合は空を返し、呼び出し側で既定の文言（問題の図など）を使う
+// 図の説明には問題文や答え・解説が混ざることがあるため、答えの手がかりになりうる記号・語より前だけを使う。
+// 短く言い切れない（60字超）場合は空を返し、呼び出し側の既定文言（問題の図など）を使う。
 function sanitizeMediaCaption(text) {
   let s = String(text || '')
-  const cut = s.search(/【(正解|答え|解答|解説|ヒント図|禁止)/)
+  const cut = s.search(/【|正解|解答|解説|答えは|答え[：:]|ヒント図|禁止/)
   if (cut >= 0) s = s.slice(0, cut)
   s = s.replace(/[\r\n]+/g, ' ').replace(/[<>"']/g, '').replace(/\s+/g, ' ').trim()
-  return s.length > 120 ? s.slice(0, 120) + '…' : s
+  if (s.length > 60) return ''
+  return s
 }
 window.sanitizeMediaCaption = sanitizeMediaCaption
 
