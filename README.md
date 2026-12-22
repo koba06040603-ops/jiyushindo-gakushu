@@ -11,8 +11,8 @@
 - **正解の別表記**: 「大韓民国」の正解に「韓国」、「中華人民共和国」の正解に「中国」を受理します（全カード対象）。
   - 判定: `src/index.tsx` の `ALIAS_OK`（`aliasMatch`）と `public/static/app.js` の `ANSWER_ALIASES`（`aliasAccepted`）。
   - D1 は変更していません。
-- **画像生成モデル（現状）**: 画像生成のコードはまだ `gemini-nano-banana-3` を使っています。
-  - 方針は gpt-image-2（ChatGPT）へ切り替えです。OpenAI API キーの受領後に切り替えます（未完了）。
+- **画像生成モデル（現状）**: 画像生成は OpenAI `gpt-image-2.6-flare`（`generateOpenAIImageDataUrl` に集約、JPEG 出力）を使用。Nano Banana は画像生成には使いません。学習ソングの音声生成のみ Gemini のままです。
+  - 本番反映には Pages の `OPENAI_API_KEY` シークレットと cf-byok 再デプロイが必要です。テスト生成 1 枚は未実施です。
   - 図の文字は日本語のみにします。
 - **NB2 インタラクティブ教材（テンプレート方式）**:
   - AI は HTML / JavaScript を書かず、教材の中身を JSON で返します（`src/nb2-templates.ts`）。

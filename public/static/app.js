@@ -14094,7 +14094,7 @@ function initVisualWidgets(force) {
   
   if (!container) return
   
-  // ★ Nano Banana 3 で問題連動型の図解を動的生成
+  // ★ gpt-image-2 で問題連動型の図解を動的生成
   // 固定テンプレートではなく、NB2が問題内容を理解して最適な図解を設計
   container.innerHTML = `
     <div style="background:linear-gradient(135deg,#F5F3FF,#FDF2F8);border:2px solid #C4B5FD;border-radius:16px;padding:12px;margin-bottom:8px;">

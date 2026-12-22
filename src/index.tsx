@@ -106,6 +106,7 @@ type Bindings = {
   AI?: any // Cloudflare Workers AI
   MEDIA_BUCKET: R2Bucket // Cloudflare R2 — 動画・音声ストレージ
   GEMINI_API_KEY?: string
+  OPENAI_API_KEY?: string // 画像生成（gpt-image-2 系）。Pages secret で設定
   SUNO_API_KEY?: string
   HUGGINGFACE_API_KEY?: string // HuggingFace Inference API (optional)
   JWT_SECRET?: string // JWT署名用秘密鍵（Cloudflare Secretsで設定）
@@ -113,6 +114,36 @@ type Bindings = {
 }
 
 const app = new Hono<{ Bindings: Bindings }>()
+
+// ========== 画像生成: OpenAI gpt-image-2 系 ==========
+// 画像生成は Nano Banana（Gemini）を使わず、本関数に統一する。
+// 素の 'gpt-image-2' は公式で Deprecated のため、現行の gpt-image-2.6-flare を使う。
+// レスポンスは data[0].b64_json。鍵・レスポンス本体はログに出さない。
+const OPENAI_IMAGE_MODEL = 'gpt-image-2.6-flare'
+async function generateOpenAIImageDataUrl(apiKey: string | undefined, prompt: string, tag: string, size: string = '1536x1024'): Promise<string> {
+  if (!apiKey) {
+    console.warn(`⚠️ OPENAI_API_KEY 未設定のため画像生成をスキップ (${tag})`)
+    return ''
+  }
+  try {
+    const resp = await fetch('https://api.openai.com/v1/images/generations', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      // JPEG で返させる（D1 の 2MB 制限内に収めるため。PNG だと超えて途中で切れる）
+      body: JSON.stringify({ model: OPENAI_IMAGE_MODEL, prompt, n: 1, size, output_format: 'jpeg', output_compression: 85, quality: 'medium' })
+    })
+    if (!resp.ok) {
+      console.warn(`⚠️ gpt-image 生成失敗 (${tag}): HTTP ${resp.status}`)
+      return ''
+    }
+    const data = await resp.json() as any
+    const b64 = data?.data?.[0]?.b64_json
+    return b64 ? `data:image/jpeg;base64,${b64}` : ''
+  } catch (e: any) {
+    console.warn(`⚠️ gpt-image 例外 (${tag}):`, e?.message || 'unknown')
+    return ''
+  }
+}
 
 // 🔒 v4.0: HTMLエスケープ関数（サーバーサイドXSS対策）
 function escapeHTML(str: string): string {
@@ -179,9 +210,9 @@ const GEMINI_MODEL_LITE_FALLBACK = 'gemini-3.1-flash-lite' // 軽量系フォー
 // 【マルチモーダル】
 // 注: gemini-omni-flash 系は generateContent 非対応（"This model only supports
 //     Interactions API"）。本システムは generateContent のみを使うため定数を廃止した。
-// 2026-12 更新: Nano Banana 3（gemini-nano-banana-3, Stable）を画像生成プライマリに変更。
+// 2026-12 更新: 画像生成は OpenAI gpt-image-2 系に移行（下記 OPENAI_IMAGE_MODEL）。Gemini の画像モデルは音声生成のみ参照。
 //   疎通確認 2026-12-11: generateContent で HTTP 200・画像出力を確認済み。
-const GEMINI_MODEL_IMAGE = 'gemini-nano-banana-3'                // 画像生成プライマリ（Nano Banana 3）
+const GEMINI_MODEL_IMAGE = 'gemini-nano-banana-3'                // 音声生成（学習ソング）で使用。画像生成には使わない
 const GEMINI_MODEL_IMAGE_FALLBACK = 'gemini-3.1-flash-image'     // 画像生成フォールバック（旧プライマリ・GA版）
 const GEMINI_MODEL_IMAGE_PRO = 'gemini-3-pro-image'              // 高品質図版（GA版）
 const GEMINI_MODEL_IMAGE_LEGACY = 'gemini-2.5-flash-image'       // 画像生成 最終フォールバック（旧世代）
@@ -12272,7 +12303,7 @@ app.get('/guide/:curriculumId', async (c) => {
   }
 
   // === ★ ストーリーブック画像の非同期生成 ===
-  // Nano Banana 3 で絵本風イラストを生成
+  // gpt-image-2 系で絵本風イラストを生成
   // 生成中はアニメーション付きプレースホルダーを表示し、完了後に差し替え
   function generateStorybookImage(page) {
     var c = ALL_CARDS[page];
@@ -16114,7 +16145,7 @@ app.get('/guide/:curriculumId', async (c) => {
     }
   }
 
-  // === AI画像生成（Nano Banana 3）===
+  // === AI画像生成（gpt-image-2）===
   function requestAIImage(page) {
     var card = ALL_CARDS[page];
     if (!card) return;
@@ -16150,7 +16181,7 @@ app.get('/guide/:curriculumId', async (c) => {
       if (data.success && data.image_url) {
         area.innerHTML = '<div style="text-align:center;margin-top:8px;">' +
           '<img src="' + data.image_url + '" alt="AI生成画像" style="max-width:100%;border-radius:12px;border:2px solid #E5E7EB;box-shadow:0 2px 8px rgba(0,0,0,0.1);" />' +
-          '<p style="font-size:0.75rem;color:#6B7280;margin-top:6px;"><i class="fas fa-robot" style="margin-right:4px;"></i>' + (data.model || 'Nano Banana 3') + '（' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒）</p>' +
+          '<p style="font-size:0.75rem;color:#6B7280;margin-top:6px;"><i class="fas fa-robot" style="margin-right:4px;"></i>' + (data.model || 'gpt-image-2') + '（' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒）</p>' +
           '<button onclick="requestAIImage(' + page + ')" style="margin-top:6px;background:#EC4899;color:white;border:none;padding:6px 14px;border-radius:8px;font-size:0.8rem;font-weight:bold;cursor:pointer;">🔄 再生成</button>' +
           '</div>';
       } else if (data.success && data.type === 'suggestion') {
@@ -20812,29 +20843,11 @@ ${cardAns ? `【★★★ 絶対禁止 ★★★】「${cardAns}」という文�
 ${cardAns ? `※再確認: 「${cardAns}」を図に含めないこと。` : ''}`
           
           try {
-            const resp = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE}:generateContent`,
-              {
-                method: 'POST',
-                headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: [{ role: 'user', parts: [{ text: imgPrompt }] }],
-                  generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.4 }
-                })
-              }
-            )
-            if (resp.ok) {
-              const data = await resp.json() as any
-              const parts = data.candidates?.[0]?.content?.parts || []
-              for (const part of parts) {
-                if (part.inlineData?.data) {
-                  const imageUrl = `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`
-                  await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?')
-                    .bind(imageUrl.substring(0, 2000000), card.card_id).run()
-                  console.log(`✅ 図解生成完了: カード${card.card_id}`)
-                  break
-                }
-              }
+            const imageUrl = await generateOpenAIImageDataUrl(env.OPENAI_API_KEY, imgPrompt, `save-generated:${card.card_id}`)
+            if (imageUrl) {
+              await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?')
+                .bind(imageUrl.substring(0, 2000000), card.card_id).run()
+              console.log(`✅ 図解生成完了: カード${card.card_id}`)
             }
           } catch (e) { console.warn(`⚠️ 図解生成エラー: カード${card.card_id}`, e) }
           
@@ -29602,41 +29615,16 @@ ${cardAnswer ? `5. ★★★「${cardAnswer}」を図の中に絶対に書かな
 6. ★重要★ 選択肢（①②③ や ア・イ・ウ など）を画像内に描かないこと。選択肢は問題文のテキストとして表示するものであり、図には含めない。選択肢の文言を「？」に置き換えることも禁止
 ===========================`
 
-  // Gemini 3.1 Flash Image (gemini-3.1-flash-image-preview)
+  // gpt-image-2 系で図を生成（Nano Banana は使わない）
   try {
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.4 }
-        })
+    const imageUrl = await generateOpenAIImageDataUrl(c.env.OPENAI_API_KEY, prompt, 'hint-image')
+    if (imageUrl) {
+      if (card_id) {
+        try {
+          await c.env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE id = ?').bind(imageUrl, card_id).run()
+        } catch (e) { /* ignore */ }
       }
-    )
-    if (resp.ok) {
-      const data = await resp.json() as any
-      const parts = data?.candidates?.[0]?.content?.parts || []
-      for (const part of parts) {
-        if (part.inlineData?.mimeType?.startsWith('image/')) {
-          const base64 = part.inlineData.data
-          // DBに保存（card_idがある場合）
-          if (card_id) {
-            try {
-              await c.env.DB.prepare(
-                'UPDATE learning_cards SET problem_image_url = ? WHERE id = ?'
-              ).bind(`data:${part.inlineData.mimeType};base64,${base64}`, card_id).run()
-            } catch (e) { /* ignore */ }
-          }
-          return c.json({
-            success: true,
-            image_url: `data:${part.inlineData.mimeType};base64,${base64}`,
-            model: 'Nano Banana 3',
-            generation_time_ms: Date.now() - startTime
-          })
-        }
-      }
+      return c.json({ success: true, image_url: imageUrl, model: OPENAI_IMAGE_MODEL, generation_time_ms: Date.now() - startTime })
     }
   } catch (e) { console.warn('Hint image generation error:', e) }
 
@@ -29692,59 +29680,34 @@ Style requirements:
 
   try {
     console.log('🎨 導入ストーリーブック画像生成開始...')
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: imagePrompt }] }],
-          generationConfig: { 
-            responseModalities: ['TEXT', 'IMAGE'],
-            temperature: 0.6
+    const imageUrl = await generateOpenAIImageDataUrl(c.env.OPENAI_API_KEY, imagePrompt, 'storybook', '1536x1024')
+    if (imageUrl) {
+      // DBにキャッシュ保存（course_idがある場合）
+      if (course_id) {
+        try {
+          const existingData = await c.env.DB.prepare(
+            'SELECT introduction_problem FROM courses WHERE id = ?'
+          ).bind(course_id).first() as any
+          let introObj: any = {}
+          if (existingData?.introduction_problem) {
+            try { introObj = JSON.parse(existingData.introduction_problem) } catch (e) {}
           }
-        })
+          introObj.storybook_image_url = imageUrl
+          await c.env.DB.prepare(
+            'UPDATE courses SET introduction_problem = ? WHERE id = ?'
+          ).bind(JSON.stringify(introObj), course_id).run()
+          console.log(`✅ ストーリーブック画像をコース${course_id}に保存`)
+        } catch (e) { console.warn('画像キャッシュ保存失敗:', e) }
       }
-    )
-
-    if (resp.ok) {
-      const data = await resp.json() as any
-      const parts = data?.candidates?.[0]?.content?.parts || []
-      for (const part of parts) {
-        if (part.inlineData?.mimeType?.startsWith('image/')) {
-          const base64 = part.inlineData.data
-          const imageUrl = `data:${part.inlineData.mimeType};base64,${base64}`
-          
-          // DBにキャッシュ保存（course_idがある場合）
-          if (course_id) {
-            try {
-              const existingData = await c.env.DB.prepare(
-                'SELECT introduction_problem FROM courses WHERE id = ?'
-              ).bind(course_id).first() as any
-              let introObj: any = {}
-              if (existingData?.introduction_problem) {
-                try { introObj = JSON.parse(existingData.introduction_problem) } catch (e) {}
-              }
-              introObj.storybook_image_url = imageUrl
-              await c.env.DB.prepare(
-                'UPDATE courses SET introduction_problem = ? WHERE id = ?'
-              ).bind(JSON.stringify(introObj), course_id).run()
-              console.log(`✅ ストーリーブック画像をコース${course_id}に保存`)
-            } catch (e) { console.warn('画像キャッシュ保存失敗:', e) }
-          }
-
-          return c.json({
-            success: true,
-            image_url: imageUrl,
-            cached: false,
-            model: 'Gemini 3.1 Flash Image (gemini-3.1-flash-image-preview)',
-            generation_time_ms: Date.now() - startTime
-          })
-        }
-      }
+      return c.json({
+        success: true,
+        image_url: imageUrl,
+        cached: false,
+        model: OPENAI_IMAGE_MODEL,
+        generation_time_ms: Date.now() - startTime
+      })
     }
-
-    console.warn('⚠️ ストーリーブック画像: レスポンスに画像なし')
+    console.warn('⚠️ ストーリーブック画像: 画像なし')
   } catch (e: any) {
     console.warn('ストーリーブック画像生成エラー:', e.message)
   }
@@ -30402,9 +30365,9 @@ ${forbiddenNote}
 この学習内容の **本質を体感させる** 教材をHTMLコードだけで出力してください。
 コードブロック(\`\`\`)で囲まないこと。説明文不要。HTMLのみ。`
 
-    // Nano Banana 3 でウィジェットHTML + 説明画像を生成
+    // Gemini テキストでウィジェットHTMLを生成（画像は後段で gpt-image-2 系が生成）
     const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_QUALITY}:generateContent`,
       {
         method: 'POST',
         headers: { 'x-goog-api-key': geminiApiKey, 'Content-Type': 'application/json' },
@@ -30413,7 +30376,7 @@ ${forbiddenNote}
           // ★ 注意: gemini-nano-banana-3 は maxOutputTokens を受け付けない（400: max_output_tokens is not supported）。
           // そのため送らない。temperature 0.9 で創造的なパターン選択を促す。
           generationConfig: { 
-            responseModalities: ['TEXT', 'IMAGE'], 
+            responseModalities: ['TEXT'],
             temperature: 0.9
           }
         })
@@ -30423,7 +30386,7 @@ ${forbiddenNote}
     if (!resp.ok) {
       const errText = await resp.text()
       console.error('NB2 tactile API error:', resp.status, errText.substring(0, 200))
-      return c.json({ success: false, error: `Nano Banana 3 API error: ${resp.status}` })
+      return c.json({ success: false, error: `Gemini API error: ${resp.status}` })
     }
 
     const data = await resp.json() as any
@@ -30441,6 +30404,13 @@ ${forbiddenNote}
         explanationText += part.text
       }
     }
+
+    // 説明イラストは gpt-image-2 系で生成
+    illustrationUrl = await generateOpenAIImageDataUrl(
+      env.OPENAI_API_KEY,
+      `教科書の図解イラストを描いてください。\n${context}\n日本の教科書スタイル（カラフル、白背景）。図の中の文字は日本語のみ。問題の答えは図に描かず「？」で表すこと。${forbidden_answer ? `「${forbidden_answer}」という文字は図に描かないこと。` : ''}`,
+      'tactile-widget'
+    )
 
     // HTMLをテキストから抽出（NB2の信頼されたAI出力なのでscriptも保持）
     let rawText = explanationText
@@ -30865,40 +30835,14 @@ ${context}
 この問題に必要な図解イラストを1枚生成してください。`
 
       try {
-        const resp = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE}:generateContent`,
-          {
-            method: 'POST',
-            headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ role: 'user', parts: [{ text: prompt }] }],
-              generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.4 }
-            })
-          }
-        )
-        
-        if (resp.ok) {
-          const data = await resp.json() as any
-          const parts = data.candidates?.[0]?.content?.parts || []
-          
-          let imageUrl = ''
-          for (const part of parts) {
-            if (part.inlineData?.data) {
-              imageUrl = `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`
-              break
-            }
-          }
-          
-          if (imageUrl) {
-            await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE id = ?')
-              .bind(imageUrl.substring(0, 2000000), card.id).run()
-            results.push({ card_id: card.id, status: 'success', image_length: imageUrl.length })
-            console.log(`✅ カード${card.id}の図解生成完了`)
-          } else {
-            results.push({ card_id: card.id, status: 'no_image' })
-          }
+        const imageUrl = await generateOpenAIImageDataUrl(env.OPENAI_API_KEY, prompt, `visuals:${card.id}`)
+        if (imageUrl) {
+          await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE id = ?')
+            .bind(imageUrl.substring(0, 2000000), card.id).run()
+          results.push({ card_id: card.id, status: 'success', image_length: imageUrl.length })
+          console.log(`✅ カード${card.id}の図解生成完了`)
         } else {
-          results.push({ card_id: card.id, status: 'api_error', code: resp.status })
+          results.push({ card_id: card.id, status: 'no_image' })
         }
       } catch (err: any) {
         results.push({ card_id: card.id, status: 'error', message: err.message })
@@ -36054,7 +35998,7 @@ app.delete('/api/cards/images/:imageId', async (c) => {
   }
 })
 
-// AI画像生成API（Gemini Imagen使用）- JSXGraph + Nano Banana Pro 統合版
+// AI画像生成API（OpenAI gpt-image-2 系）- JSXGraph / 表 / 画像の統合版
 // ============================================================
 // 🎯 数量図を「コードで」正確に描く（AI画像生成の数え間違い対策）
 //   画像生成モデルは「5こ」と指示しても6〜7こ描くことがある実測結果が出たため、
@@ -36867,13 +36811,13 @@ HTMLコードだけを出力（コードブロック不要）:`
       }
     }
     
-    // ========== 第3候補: Nano Banana 3 画像生成（デフォルト） ==========
+    // ========== 第3候補: gpt-image-2 画像生成（デフォルト） ==========
     // JSXGraph/HTML表で対応できなかった場合 → AI画像生成を優先
-    // 以前は「提案モード」が先だったが、Nano Banana 3で直接画像を生成する方が有用
+    // 以前は「提案モード」が先だったが、gpt-image-2で直接画像を生成する方が有用
     if (!prefer_image && prefer_model !== 'nano_banana_pro') {
-      console.log('🎨 Nano Banana 3 デフォルト画像生成モード:', prompt.substring(0, 80))
+      console.log('🎨 gpt-image デフォルト画像生成モード:', prompt.substring(0, 80))
       
-      // まずNano Banana 3で画像を直接生成
+      // まず gpt-image-2 で画像を直接生成
       try {
         const nb2SysPrompt = `あなたは日本の小学校・中学校の教科書に載るような、正確で分かりやすい教育用の図やイラストを生成する専門家です。
 数値やデータは問題文から正確に読み取り図に反映。ラベル・単位・目盛りは日本語で大きく読みやすく。
@@ -36897,42 +36841,18 @@ HTMLコードだけを出力（コードブロック不要）:`
 
 ★問題文の内容全体を正確に反映した図を描くこと。タイトルだけでなく問題文を読むこと★`
         
-        const nb2Resp = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE_FALLBACK}:generateContent`,
-          {
-            method: 'POST',
-            headers: { 'x-goog-api-key': geminiApiKey, 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ role: 'user', parts: [{ text: `${nb2SysPrompt}\n\n${userContext}\n\nこの内容に合った正確な教育用の図を1つ生成してください。` }] }],
-              generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.4 }
-            })
+        const nb2ImageUrl = await generateOpenAIImageDataUrl(env.OPENAI_API_KEY, `${nb2SysPrompt}\n\n${userContext}\n\nこの内容に合った正確な教育用の図を1つ生成してください。`, 'generate-image:default')
+        if (nb2ImageUrl) {
+          if (card_id) {
+            try { await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?').bind(nb2ImageUrl, Number(card_id)).run() } catch {}
           }
-        )
-        
-        if (nb2Resp.ok) {
-          const nb2Data = await nb2Resp.json() as any
-          const nb2Parts = nb2Data.candidates?.[0]?.content?.parts || []
-          let nb2ImageUrl = ''
-          let nb2Text = ''
-          for (const part of nb2Parts) {
-            if (part.inlineData) {
-              nb2ImageUrl = `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`
-            }
-            if (part.text && !part.thought) nb2Text += part.text
-          }
-          
-          if (nb2ImageUrl) {
-            if (card_id) {
-              try { await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?').bind(nb2ImageUrl, Number(card_id)).run() } catch {}
-            }
-            const genTime = Date.now() - startTime
-            console.log(`✅ Nano Banana 3 デフォルト画像生成成功 (${genTime}ms)`)
-            return c.json({ success: true, image_url: nb2ImageUrl, type: 'image', ai_description: nb2Text.substring(0, 200), generation_time_ms: genTime, model: 'Nano Banana 3', message: '教育用図解を生成しました' })
-          }
+          const genTime = Date.now() - startTime
+          console.log(`✅ gpt-image 図解生成成功 (${genTime}ms)`)
+          return c.json({ success: true, image_url: nb2ImageUrl, type: 'image', ai_description: '', generation_time_ms: genTime, model: OPENAI_IMAGE_MODEL, message: '教育用図解を生成しました' })
         }
-        console.warn('⚠️ Nano Banana 3: 画像なし、提案フォールバックへ')
+        console.warn('⚠️ gpt-image: 画像なし、提案フォールバックへ')
       } catch (nb2Err: any) {
-        console.warn('⚠️ Nano Banana 3 エラー:', nb2Err.message)
+        console.warn('⚠️ gpt-image 画像生成エラー:', nb2Err.message)
       }
       
       // フォールバック: AI提案コメント方式（画像生成失敗時のみ）
@@ -37030,265 +36950,33 @@ JSON形式で出力してください:`
 
     const userPrompt = userContext
     
-    // Nano Banana Pro (gemini-3-pro-image-preview) を優先試行（prefer_model指定時）
-    if (prefer_model === 'nano_banana_pro') {
-      try {
-        console.log('🎨 Nano Banana Pro (gemini-3-pro-image-preview) で高精度画像生成...')
-        const proResponse = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE_PRO}:generateContent`,
-          {
-            method: 'POST',
-            headers: {
-              'x-goog-api-key': geminiApiKey,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              contents: [
-                {
-                  role: 'user',
-                  parts: [{ text: `${systemInstruction}\n\n${userPrompt}\n\n【最重要】解答データの数値が含まれている場合は、それを正確にグラフ・図に反映してください。\nこの内容に合った正確な教育用の図を1つ生成してください。数値・ラベル・軸の表記はすべて正確に。` }]
-                }
-              ],
-              generationConfig: {
-                responseModalities: ['TEXT', 'IMAGE'],
-                temperature: 0.3,
-              }
-            })
-          }
-        )
-        
-        if (proResponse.ok) {
-          const proData = await proResponse.json() as any
-          const parts = proData.candidates?.[0]?.content?.parts || []
-          
-          let imageUrl = ''
-          let responseText = ''
-          
-          for (const part of parts) {
-            if (part.inlineData) {
-              const mimeType = part.inlineData.mimeType || 'image/png'
-              imageUrl = `data:${mimeType};base64,${part.inlineData.data}`
-            }
-            if (part.text) responseText += part.text
-          }
-          
-          if (imageUrl) {
-            if (card_id) {
-              try {
-                await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?')
-                  .bind(imageUrl, Number(card_id)).run()
-              } catch (dbErr: any) {
-                console.warn('⚠️ DB保存失敗:', dbErr.message)
-              }
-            }
-            
-            const generationTime = Date.now() - startTime
-            console.log(`✅ Nano Banana Pro画像生成成功 (${generationTime}ms)`)
-            return c.json({
-              success: true,
-              image_url: imageUrl,
-              type: 'image',
-              prompt: userPrompt.substring(0, 300),
-              generation_time_ms: generationTime,
-              model: 'Nano Banana Pro (gemini-3-pro)',
-              ai_description: responseText.substring(0, 200),
-              message: 'Nano Banana Pro で高精度画像を生成しました'
-            })
-          }
-        }
-        console.log('💡 Nano Banana Pro失敗、Nano Banana 3にフォールバック...')
-      } catch (proErr: any) {
-        console.warn('⚠️ Nano Banana Proエラー:', proErr.message)
-      }
-    }
-    
-    // Gemini 3.1 Flash Image (gemini-3.1-flash-image-preview) で画像生成【デフォルト】
+    // ========== gpt-image-2 系で画像生成（Nano Banana / Imagen は使用しない） ==========
+    // prefer_model は互換のため受けるが、どの指定でも同じ画像モデル（OPENAI_IMAGE_MODEL）を使う
     try {
-      console.log('🎨 Gemini 3.1 Flash Image (gemini-3.1-flash-image-preview) で画像生成...')
-      const geminiImageResponse = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE_FALLBACK}:generateContent`,
-        {
-          method: 'POST',
-          headers: {
-            'x-goog-api-key': geminiApiKey,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: `${systemInstruction}\n\n${userPrompt}\n\nこの内容に合った正確な教育用の図を1つ生成してください。` }]
-              }
-            ],
-            generationConfig: {
-              responseModalities: ['TEXT', 'IMAGE'],
-              temperature: 0.4,
-            }
-          })
-        }
-      )
-      
-      if (geminiImageResponse.ok) {
-        const geminiData = await geminiImageResponse.json() as any
-        const parts = geminiData.candidates?.[0]?.content?.parts || []
-        
-        let imageUrl = ''
-        let responseText = ''
-        
-        for (const part of parts) {
-          if (part.inlineData) {
-            const mimeType = part.inlineData.mimeType || 'image/png'
-            imageUrl = `data:${mimeType};base64,${part.inlineData.data}`
+      console.log('🎨 gpt-image で画像生成:', OPENAI_IMAGE_MODEL)
+      const imageUrl = await generateOpenAIImageDataUrl(env.OPENAI_API_KEY, `${systemInstruction}\n\n${userPrompt}\n\nこの内容に合った正確な教育用の図を1つ生成してください。`, 'generate-image')
+      if (imageUrl) {
+        if (card_id) {
+          try {
+            await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?')
+              .bind(imageUrl, Number(card_id)).run()
+          } catch (dbErr: any) {
+            console.warn('⚠️ AI画像DB保存失敗:', dbErr.message)
           }
-          if (part.text) responseText += part.text
         }
-        
-        if (imageUrl) {
-          if (card_id) {
-            try {
-              await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?')
-                .bind(imageUrl, Number(card_id)).run()
-            } catch (dbErr: any) {
-              console.warn('⚠️ AI画像DB保存失敗:', dbErr.message)
-            }
-          }
-          
-          const generationTime = Date.now() - startTime
-          return c.json({
-            success: true,
-            image_url: imageUrl,
-            type: 'image',
-            prompt: userPrompt.substring(0, 300),
-            generation_time_ms: generationTime,
-            model: 'Gemini 3.1 Flash Image (gemini-3.1-flash-image)',
-            ai_description: responseText.substring(0, 200),
-            message: 'Nano Banana 3 で画像を生成しました'
-          })
-        }
+        return c.json({
+          success: true,
+          image_url: imageUrl,
+          type: 'image',
+          prompt: userPrompt.substring(0, 300),
+          generation_time_ms: Date.now() - startTime,
+          model: OPENAI_IMAGE_MODEL,
+          ai_description: '',
+          message: 'gpt-image-2 で画像を生成しました'
+        })
       }
     } catch (imgErr: any) {
-      console.warn('⚠️ Nano Banana 3画像生成エラー:', imgErr.message)
-    }
-    
-    // フォールバック: 旧 Nano Banana（最終フォールバック。前段と別モデルにすること）
-    try {
-      console.log(`💡 フォールバック: ${GEMINI_MODEL_IMAGE_LEGACY}...`)
-      const nbResponse = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE_LEGACY}:generateContent`,
-        {
-          method: 'POST',
-          headers: {
-            'x-goog-api-key': geminiApiKey,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            contents: [
-              {
-                role: 'user',
-                parts: [{ text: `${systemInstruction}\n\n${userPrompt}\n\nこの内容に合った正確な教育用の図を1つ生成してください。` }]
-              }
-            ],
-            generationConfig: {
-              responseModalities: ['TEXT', 'IMAGE'],
-              temperature: 0.4,
-            }
-          })
-        }
-      )
-      
-      if (nbResponse.ok) {
-        const nbData = await nbResponse.json() as any
-        const parts = nbData.candidates?.[0]?.content?.parts || []
-        
-        let imageUrl = ''
-        let responseText = ''
-        
-        for (const part of parts) {
-          if (part.inlineData) {
-            const mimeType = part.inlineData.mimeType || 'image/png'
-            imageUrl = `data:${mimeType};base64,${part.inlineData.data}`
-          }
-          if (part.text) responseText += part.text
-        }
-        
-        if (imageUrl) {
-          if (card_id) {
-            try {
-              await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?')
-                .bind(imageUrl, Number(card_id)).run()
-            } catch (dbErr: any) {
-              console.warn('⚠️ DB保存失敗:', dbErr.message)
-            }
-          }
-          
-          const generationTime = Date.now() - startTime
-          return c.json({
-            success: true,
-            image_url: imageUrl,
-            type: 'image',
-            prompt: userPrompt.substring(0, 300),
-            generation_time_ms: generationTime,
-            model: 'Nano Banana (gemini-2.5-flash-image)',
-            ai_description: responseText.substring(0, 200),
-            message: 'Nano Banana で画像を生成しました（フォールバック）'
-          })
-        }
-      }
-    } catch (nbErr: any) {
-      console.warn('⚠️ Nano Bananaフォールバックエラー:', nbErr.message)
-    }
-    
-    // フォールバック: Imagen 4
-    try {
-      console.log('💡 フォールバック: Imagen 4')
-      const imagenPrompt = `Educational diagram for Japanese elementary school: ${prompt}. Clear labels in Japanese, accurate data, textbook quality, white background, colorful, child-friendly`
-      
-      const imagenResponse = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-fast-generate-001:predict`,
-        {
-          method: 'POST',
-          headers: {
-            'x-goog-api-key': geminiApiKey,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            instances: [{ prompt: imagenPrompt }],
-            parameters: { sampleCount: 1, aspectRatio: aspect_ratio || '4:3' }
-          })
-        }
-      )
-      
-      if (imagenResponse.ok) {
-        const imagenData = await imagenResponse.json() as any
-        const generatedImages = imagenData.predictions || []
-        
-        if (generatedImages.length > 0) {
-          const imageBase64 = generatedImages[0].bytesBase64Encoded
-          const mimeType = generatedImages[0].mimeType || 'image/png'
-          const imageUrl = `data:${mimeType};base64,${imageBase64}`
-          
-          if (card_id) {
-            try {
-              await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?')
-                .bind(imageUrl, Number(card_id)).run()
-            } catch (dbErr: any) {
-              console.warn('⚠️ DB保存失敗:', dbErr.message)
-            }
-          }
-          
-          return c.json({
-            success: true,
-            image_url: imageUrl,
-            type: 'image',
-            prompt: imagenPrompt.substring(0, 300),
-            generation_time_ms: Date.now() - startTime,
-            model: 'imagen-4.0-fast',
-            message: 'Imagen 4 で画像を生成しました'
-          })
-        }
-      }
-    } catch (imgErr: any) {
-      console.warn('⚠️ Imagen 4エラー:', imgErr.message)
+      console.warn('⚠️ gpt-image 画像生成エラー:', imgErr.message)
     }
     
     return c.json({ 
@@ -46547,44 +46235,17 @@ ${context}
 この問題に必要な図解イラストを1枚生成してください。`
 
           try {
-            const resp = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL_IMAGE}:generateContent`,
-              {
-                method: 'POST',
-                headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                  generationConfig: { responseModalities: ['TEXT', 'IMAGE'], temperature: 0.4 }
-                })
-              }
-            )
-            
-            if (resp.ok) {
-              const data = await resp.json() as any
-              const parts = data.candidates?.[0]?.content?.parts || []
-              
-              let imageUrl = ''
-              for (const part of parts) {
-                if (part.inlineData?.data) {
-                  imageUrl = `data:${part.inlineData.mimeType || 'image/png'};base64,${part.inlineData.data}`
-                  break
-                }
-              }
-              
-              if (imageUrl && cardId) {
-                // DBに画像URLを保存
-                try {
-                  await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?')
-                    .bind(imageUrl.substring(0, 2000000), cardId).run()
-                  console.log(`✅ カード${cardId}の図解自動生成完了（${imageUrl.length}文字）`)
-                } catch (dbErr) {
-                  console.warn(`⚠️ カード${cardId}の図解DB保存エラー:`, dbErr)
-                }
-              } else {
-                console.warn(`⚠️ カード${cardId}の図解画像なし`)
+            const imageUrl = await generateOpenAIImageDataUrl(env.OPENAI_API_KEY, prompt, `publish:${cardId}`)
+            if (imageUrl && cardId) {
+              try {
+                await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?')
+                  .bind(imageUrl.substring(0, 2000000), cardId).run()
+                console.log(`✅ カード${cardId}の図解自動生成完了（${imageUrl.length}文字）`)
+              } catch (dbErr) {
+                console.warn(`⚠️ カード${cardId}の図解DB保存エラー:`, dbErr)
               }
             } else {
-              console.warn(`⚠️ カード${cardId}の図解API失敗:`, resp.status)
+              console.warn(`⚠️ カード${cardId}の図解画像なし`)
             }
           } catch (imgErr) {
             console.warn(`⚠️ カード${cardId}の図解生成エラー:`, imgErr)
