@@ -147,6 +147,15 @@ async function generateOpenAIImageDataUrl(apiKey: string | undefined, prompt: st
   }
 }
 
+// 図の説明の表示用: 答え・解説・生成指示より前の短い説明だけを返す（public/static/app.js の sanitizeMediaCaption と同じ規則）
+function sanitizeMediaCaption(text: any): string {
+  let s = String(text || '')
+  const cut = s.search(/【|正解|解答|解説|答えは|答え[：:]|ヒント図|禁止/)
+  if (cut >= 0) s = s.slice(0, cut)
+  s = s.replace(/[\r\n]+/g, ' ').replace(/[<>"']/g, '').replace(/\s+/g, ' ').trim()
+  return s.length > 60 ? '' : s
+}
+
 // 🔒 v4.0: HTMLエスケープ関数（サーバーサイドXSS対策）
 function escapeHTML(str: string): string {
   if (!str) return ''
@@ -11036,7 +11045,7 @@ app.get('/guide/:curriculumId', async (c) => {
             const youtubeTitle = mm.youtube_title || '関連動画'
             const tactileActivity = mm.tactile_activity || ''
             const audioInstruction = mm.audio_instruction || ''
-            const imageDesc = mm.image_description || ''
+            const imageDesc = sanitizeMediaCaption(mm.image_description)
             // YouTube embed用ID抽出
             let ytId = ''
             try { const m = youtubeUrl.match(/(?:v=|youtu\.be\/)([^&?]+)/); if (m) ytId = m[1] } catch {}
@@ -11375,7 +11384,8 @@ app.get('/guide/:curriculumId', async (c) => {
         
         allCardsFlat.push({
           ...card,
-          _mm: mm,
+          // 説明が長い等で空になる場合も、図の生成ボタンを残すため既定の文言にする
+          _mm: mm.image_description ? { ...mm, image_description: sanitizeMediaCaption(mm.image_description) || '問題の図' } : mm,
           _hints: hints,
           _courseInfo: info,
           _courseName: course.course_name || info.name,
@@ -20801,8 +20811,7 @@ app.post('/api/curriculum/save-generated', async (c) => {
     // ★★★ バックグラウンドで図解画像を自動生成 ★★★
     const bgGenerateUnitVisuals = async () => {
       try {
-        const apiKey = env.GEMINI_API_KEY
-        if (!apiKey) return
+        if (!env.OPENAI_API_KEY) { console.warn('⚠️ OPENAI_API_KEY未設定: 図解自動生成スキップ'); return }
         
         // 保存したカードをDBから取得
         const savedCourses = await env.DB.prepare('SELECT id FROM courses WHERE curriculum_id = ?').bind(curriculumId).all()
@@ -30755,15 +30764,14 @@ app.post('/api/ai/generate-visuals-for-course', async (c) => {
   const startTime = Date.now()
   const { course_id } = await c.req.json()
   const env = c.env as any
-  const apiKey = env.GEMINI_API_KEY
   
-  if (!apiKey) return c.json({ success: false, error: 'GEMINI_API_KEY not configured' })
+  if (!env.OPENAI_API_KEY) return c.json({ success: false, error: 'OPENAI_API_KEY not configured' })
   if (!course_id) return c.json({ success: false, error: 'course_id is required' })
   
   try {
     // コースのカードを取得
     const cardsResult = await env.DB.prepare(
-      'SELECT id, card_title, problem_text, problem_description, problem_content, subject, grade_level, unit_name, problem_image_url, correct_answer, answer FROM learning_cards WHERE course_id = ? ORDER BY card_number'
+      'SELECT card_id, card_title, problem_text, problem_description, problem_content, subject, grade_level, unit_name, problem_image_url, correct_answer, answer FROM learning_cards WHERE course_id = ? ORDER BY card_number'
     ).bind(course_id).all()
     
     const cards = (cardsResult.results || []) as any[]
@@ -30777,8 +30785,8 @@ app.post('/api/ai/generate-visuals-for-course', async (c) => {
       const card = cards[i]
       
       // 既に画像がある場合はスキップ
-      if (card.problem_image_url && card.problem_image_url.length > 100) {
-        results.push({ card_id: card.id, status: 'skipped', reason: '既に画像あり' })
+      if (card.problem_image_url) {
+        results.push({ card_id: card.card_id, status: 'skipped', reason: '既に画像あり' })
         continue
       }
       
@@ -30837,17 +30845,23 @@ ${context}
 この問題に必要な図解イラストを1枚生成してください。`
 
       try {
-        const imageUrl = await generateOpenAIImageDataUrl(env.OPENAI_API_KEY, prompt, `visuals:${card.id}`)
+        // 単元保存時の自動生成と重なることがあるため、生成の直前に画像の有無を確認し直す（二重課金の抑制）
+        const latest = await env.DB.prepare('SELECT length(problem_image_url) AS len FROM learning_cards WHERE card_id = ?').bind(card.card_id).first() as any
+        if (Number(latest?.len || 0) > 0) {
+          results.push({ card_id: card.card_id, status: 'skipped', reason: '既に画像あり' })
+          continue
+        }
+        const imageUrl = await generateOpenAIImageDataUrl(env.OPENAI_API_KEY, prompt, `visuals:${card.card_id}`)
         if (imageUrl) {
-          await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE id = ?')
-            .bind(imageUrl.substring(0, 2000000), card.id).run()
-          results.push({ card_id: card.id, status: 'success', image_length: imageUrl.length })
-          console.log(`✅ カード${card.id}の図解生成完了`)
+          await env.DB.prepare('UPDATE learning_cards SET problem_image_url = ? WHERE card_id = ?')
+            .bind(imageUrl.substring(0, 2000000), card.card_id).run()
+          results.push({ card_id: card.card_id, status: 'success', image_length: imageUrl.length })
+          console.log(`✅ カード${card.card_id}の図解生成完了`)
         } else {
-          results.push({ card_id: card.id, status: 'no_image' })
+          results.push({ card_id: card.card_id, status: 'no_image' })
         }
       } catch (err: any) {
-        results.push({ card_id: card.id, status: 'error', message: err.message })
+        results.push({ card_id: card.card_id, status: 'error', message: err.message })
       }
       
       // レート制限対策
@@ -46175,8 +46189,7 @@ ${cardSummary}
     // ★★★ バックグラウンドで「みてわかる」動的図解を各カードに自動生成 ★★★
     const bgGenerateVisuals = async () => {
       try {
-        const apiKey = env.GEMINI_API_KEY
-        if (!apiKey) { console.warn('⚠️ GEMINI_API_KEY未設定: 図解自動生成スキップ'); return }
+        if (!env.OPENAI_API_KEY) { console.warn('⚠️ OPENAI_API_KEY未設定: 図解自動生成スキップ'); return }
         
         console.log(`🎨 バックグラウンド図解生成開始: ${savedCardIds.length}枚のカード`)
         

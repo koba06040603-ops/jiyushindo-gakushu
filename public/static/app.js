@@ -7422,7 +7422,7 @@ async function loadCardPage(cardId) {
                       <div class="inline-flex items-center justify-center w-20 h-20 ${iconBg} rounded-full mb-3 shadow-inner">
                         <i class="fas ${placeholderIcon} text-4xl"></i>
                       </div>
-                      ${imgDesc ? '<p class="text-base text-gray-800 font-bold mb-2"><i class="fas fa-info-circle text-blue-500 mr-1"></i>' + imgDesc + '</p>' : ''}
+                      ${imgDesc ? '<p class="text-base text-gray-800 font-bold mb-2"><i class="fas fa-info-circle text-blue-500 mr-1"></i>' + escapeHtmlSafe(sanitizeMediaCaption(imgDesc) || '問題の図') + '</p>' : ''}
                       <p class="text-base font-bold text-gray-700 mb-1">${imgDesc ? 'この図をすぐに追加できます！' : 'この問題に合った図を追加しましょう！'}</p>
                       <p class="text-sm text-gray-500">AI自動生成 or 先生が画像を挿入</p>
                     </div>
@@ -9435,7 +9435,7 @@ async function generateImageForCard(cardId, description) {
       if (placeholder) {
         placeholder.innerHTML = `
           <div class="text-center" id="card-image-container-${cardId}">
-            <img src="${res.data.image_url}" alt="${description || '問題の図'}" 
+            <img src="${res.data.image_url}" alt="${sanitizeMediaCaption(description) || '問題の図'}" 
                  class="max-w-full h-auto rounded-lg shadow-md mx-auto border-2 border-gray-200" style="max-height: 400px;"
                  onerror="handleImageLoadError(this, ${cardId})">
             <div class="mt-2 flex items-center justify-center gap-2 flex-wrap">
@@ -9446,7 +9446,7 @@ async function generateImageForCard(cardId, description) {
               <button onclick="replaceCardImage(${cardId})" class="text-xs text-gray-500 hover:text-gray-700 underline">差し替え</button>
               <button onclick="generateImageForCard(${cardId}, '${(description || '').replace(/'/g, '').replace(/\n/g, ' ').substring(0, 80)}')" class="text-xs text-purple-500 hover:text-purple-700 underline"><i class="fas fa-redo mr-1"></i>再生成</button>
             </div>
-            ${aiDesc ? '<p class="text-xs text-gray-500 mt-1">' + aiDesc.substring(0, 100) + '</p>' : ''}
+            ${sanitizeMediaCaption(aiDesc) ? '<p class="text-xs text-gray-500 mt-1">' + escapeHtmlSafe(sanitizeMediaCaption(aiDesc)) + '</p>' : ''}
           </div>`
       }
     } else {
@@ -58180,7 +58180,7 @@ async function showPersonalizedCourseGuide(courseId, courseNameOrCurriculumId, m
                         const desc = (mm.image_description || card.card_title || card.unit_name || '').replace(/'/g, '').replace(/"/g, '').substring(0, 60)
                         return '<div class="mb-3 bg-gradient-to-br from-yellow-50 to-orange-50 border-2 border-dashed border-yellow-300 rounded-xl p-4 text-center" id="guide-img-' + cId + '">' +
                           '<div class="inline-flex items-center justify-center w-12 h-12 bg-yellow-100 rounded-full mb-2"><i class="fas fa-image text-2xl text-yellow-500"></i></div>' +
-                          (mm.image_description ? '<p class="text-xs text-gray-600 mb-2"><i class="fas fa-info-circle text-blue-400 mr-1"></i>' + mm.image_description + '</p>' : '<p class="text-xs text-gray-500 mb-2">図を追加して学習効果UP!</p>') +
+                          (mm.image_description ? '<p class="text-xs text-gray-600 mb-2"><i class="fas fa-info-circle text-blue-400 mr-1"></i>' + escapeHtmlSafe(sanitizeMediaCaption(mm.image_description) || '問題の図') + '</p>' : '<p class="text-xs text-gray-500 mb-2">図を追加して学習効果UP!</p>') +
                           '<div class="flex flex-wrap gap-2 justify-center mb-2">' +
                             '<button onclick="generateImageForCard(' + cId + ', \'' + desc + '\')" class="inline-flex items-center gap-1 bg-gradient-to-r from-purple-500 to-pink-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:shadow-md transition"><i class="fas fa-wand-magic-sparkles"></i>AI生成</button>' +
                             '<button onclick="openFilePickerForCard(' + cId + ')" class="inline-flex items-center gap-1 bg-orange-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm hover:shadow-md transition"><i class="fas fa-file-image"></i>JPG/PDF</button>' +
