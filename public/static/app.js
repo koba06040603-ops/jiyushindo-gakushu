@@ -6950,14 +6950,14 @@ async function loadCardPage(cardId) {
       
       // テーマ関連性ヒューリスティックは偽陽性が多いため削除（AI検証に委ねる）
       
-      // 例題と本題の被り: 例題の答えが本題文に出る / 例題文が本題文と14字以上同じ部分を持つ（サーバー側 exampleOverlapsMain と同じ基準）
+      // 例題と本題の被り: 例題の答えが本題文に出る / 例題文が本題文と30字以上同じ部分を持つ（サーバー側 exampleOverlapsMain と同じ基準）
       let exampleOverlapsMainClient = false
       if (problemText && exAnswer && exAnswer.length >= 2 && problemText.includes(exAnswer)) exampleOverlapsMainClient = true
-      if (problemText && exProblem && exProblem.length >= 14 && problemText.length >= 14) {
+      if (problemText && exProblem && exProblem.length >= 30 && problemText.length >= 30) {
         const pNorm = problemText.replace(/[\s\u3000・、。，．,.!?？！「」『』（）()\[\]【】\-ー]/g, '')
         const eNorm = exProblem.replace(/[\s\u3000・、。，．,.!?？！「」『』（）()\[\]【】\-ー]/g, '')
-        for (let i = 0; i + 14 <= eNorm.length; i++) {
-          if (pNorm.includes(eNorm.substr(i, 14))) { exampleOverlapsMainClient = true; break }
+        for (let i = 0; i + 30 <= eNorm.length; i++) {
+          if (pNorm.includes(eNorm.substr(i, 30))) { exampleOverlapsMainClient = true; break }
         }
       }
       const exampleNeedsFix = exAnswerMatchesMain || exProblemIsSame || exampleTautology || exampleOverlapsMainClient ||
