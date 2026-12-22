@@ -73,3 +73,54 @@ export function exampleLeaksAnswer(
   const s = findAnswerLeaks(example.solution || '', answers)
   return { leaked: p.leaked || s.leaked, matched: [...p.matched, ...s.matched] }
 }
+
+// ------------------------------------------------------------
+// 例題と本題の被り検査（2026-12 追加）
+// 例題の答えが本題文に書かれている、または例題の問題文が本題文の長い部分を流用している場合を検出する。
+// 例: 本題文「…ハングルという独自の文字を使う…」に対し、例題の答えが「ハングル」
+// ------------------------------------------------------------
+
+// 例題文と本題文の「同一の連続部分」がこの長さ以上なら流用とみなす（記号を除いた文字数）
+const OVERLAP_RUN_LEN = 14
+
+/**
+ * 例題が本題と被っていないかを判定する。
+ * - 例題の答えが本題文（問題文・問題内容など）に出ている
+ * - 例題の問題文が本題文と OVERLAP_RUN_LEN 文字以上の同一部分を持つ（文の流用）
+ * @param example   例題の問題文・解き方・答え
+ * @param mainTexts 本題の文章（problem_text / problem_content / problem_description など）
+ */
+export function exampleOverlapsMain(
+  example: { problem?: string | null; solution?: string | null; answer?: string | null },
+  mainTexts: Array<string | null | undefined>
+): AnswerLeakResult {
+  const matched: string[] = []
+  const mains = mainTexts.map(t => String(t || '')).filter(t => t.trim().length > 0)
+
+  // 1) 例題の答えが本題文に出ている
+  const exAnswer = String(example.answer || '').trim()
+  if (exAnswer) {
+    for (const m of mains) {
+      const r = findAnswerLeaks(m, [exAnswer])
+      for (const x of r.matched) matched.push(`本題文に例題の答え「${x}」`)
+    }
+  }
+
+  // 2) 例題の問題文が本題文を流用している（長い同一部分）
+  const exN = normalizeForLeak(example.problem || '')
+  if (exN.length >= OVERLAP_RUN_LEN) {
+    for (const m of mains) {
+      const mN = normalizeForLeak(m)
+      if (mN.length < OVERLAP_RUN_LEN) continue
+      for (let i = 0; i + OVERLAP_RUN_LEN <= exN.length; i++) {
+        const seg = exN.slice(i, i + OVERLAP_RUN_LEN)
+        if (mN.includes(seg)) {
+          matched.push(`例題文が本題文と重複「${seg}」`)
+          break
+        }
+      }
+    }
+  }
+
+  return { leaked: matched.length > 0, matched }
+}

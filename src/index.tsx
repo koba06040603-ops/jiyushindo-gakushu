@@ -62,7 +62,7 @@ import {
 import { AdaptiveLearningEngine } from './adaptive-learning'
 import { SchoolManagementSystem } from './school-management'
 import { AIContentGenerator } from './ai-content-generator'
-import { exampleLeaksAnswer } from './answer-leak-guard'
+import { exampleLeaksAnswer, exampleOverlapsMain } from './answer-leak-guard'
 import { buildQualityRules, buildQualityChecklist, buildReviseCardsPrompt } from './quality-rules'
 import { isProportionUnit, buildProportionSection, checkProportionCoverage, checkProportionQuality } from './proportion-unit'
 import { renderCardsPrintPage, renderCardsBodyForPrint, renderCheckTestForPrint, renderOptionalForPrint, renderGuideForPrint, wrapPrintDocument, renderHintCardsPage, GUIDE_COURSE_BLURB } from './print-cards'
@@ -6612,10 +6612,16 @@ ${getMikataKangaekata(subject) ? `\n【この教科の「見方・考え方」�
 
     // ★ 例題に本題の答え（別表記を含む）が混入したカードは例題3項目を空にして保存（機械検査）
     for (const nc of newCards) {
-      const lk = exampleLeaksAnswer(
+      const lk0 = exampleLeaksAnswer(
         { problem: nc.example_problem, solution: nc.example_solution },
         [nc.correct_answer, nc.answer]
       )
+      // 本題文との被り（例題の答えが本題文に出る／例題文が本題文を流用）も同じ扱い
+      const ov = exampleOverlapsMain(
+        { problem: nc.example_problem, solution: nc.example_solution, answer: nc.example_answer },
+        [nc.problem_text, nc.problem_content, nc.problem_description]
+      )
+      const lk = { leaked: lk0.leaked || ov.leaked, matched: [...lk0.matched, ...ov.matched] }
       if (lk.leaked) {
         console.warn(`⚠️ 再生成: card_number=${nc.card_number} の例題に答えが混入 (${lk.matched.join(', ')}) → 例題を空にして保存`)
         nc.example_problem = ''
@@ -19023,10 +19029,16 @@ ${candidateBlock}
 
     // 禁止語チェック（「北アメリカ」「北米」は例題に使わない。プロンプトだけでは守られなかったため機械的に検査）
     // ★ 答え混入の機械検査（問題文・解き方に本題の答えや別表記が入っていれば失敗させ、再試行に回す）
-    const leakCheck = exampleLeaksAnswer(
+    const leakCheck0 = exampleLeaksAnswer(
       { problem: result.example_problem, solution: result.example_solution },
       [mainAnswer, card.answer, card.correct_answer]
     )
+    // 例題が本題と被っていないか（例題の答えが本題文に出る・例題文が本題文を流用）も検査
+    const overlapCheck = exampleOverlapsMain(
+      { problem: result.example_problem, solution: result.example_solution, answer: result.example_answer },
+      [card.problem_text, card.problem_content, card.problem_description]
+    )
+    const leakCheck = { leaked: leakCheck0.leaked || overlapCheck.leaked, matched: [...leakCheck0.matched, ...overlapCheck.matched] }
     if (leakCheck.leaked) {
       console.warn(`🔧 例題修正失敗[answer-leak]: 例題に本題の答えが混入 (${leakCheck.matched.join(', ')}) → ${(result.example_problem || '').slice(0, 100)}`)
       return c.json({ success: false, error: `example leaks answer: ${leakCheck.matched.join(', ')}` })
@@ -20801,10 +20813,15 @@ app.post('/api/curriculum/save-generated', async (c) => {
           
           // ★ 例題に本題の答え（別表記を含む）が混入していれば例題3項目をクリア（機械検査。修正APIで作り直す）
         {
-          const lk = exampleLeaksAnswer(
+          const lk0 = exampleLeaksAnswer(
             { problem: s(card.example_problem), solution: s(card.example_solution) },
             [answerText, ...variants]
           )
+          const lkOv = exampleOverlapsMain(
+            { problem: s(card.example_problem), solution: s(card.example_solution), answer: s(card.example_answer) },
+            [s(card.problem_text), s(card.problem_content), s(card.problem_description)]
+          )
+          const lk = { leaked: lk0.leaked || lkOv.leaked, matched: [...lk0.matched, ...lkOv.matched] }
           if (lk.leaked) {
             console.warn(`⚠️ カード${ci + 1}: 例題に答えが混入 (${lk.matched.join(', ')}) → 例題全体をクリアして修正APIに委ねる`)
             card.example_answer = ''

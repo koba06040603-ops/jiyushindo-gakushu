@@ -6950,7 +6950,17 @@ async function loadCardPage(cardId) {
       
       // テーマ関連性ヒューリスティックは偽陽性が多いため削除（AI検証に委ねる）
       
-      const exampleNeedsFix = exAnswerMatchesMain || exProblemIsSame || exampleTautology ||
+      // 例題と本題の被り: 例題の答えが本題文に出る / 例題文が本題文と14字以上同じ部分を持つ（サーバー側 exampleOverlapsMain と同じ基準）
+      let exampleOverlapsMainClient = false
+      if (problemText && exAnswer && exAnswer.length >= 2 && problemText.includes(exAnswer)) exampleOverlapsMainClient = true
+      if (problemText && exProblem && exProblem.length >= 14 && problemText.length >= 14) {
+        const pNorm = problemText.replace(/[\s\u3000・、。，．,.!?？！「」『』（）()\[\]【】\-ー]/g, '')
+        const eNorm = exProblem.replace(/[\s\u3000・、。，．,.!?？！「」『』（）()\[\]【】\-ー]/g, '')
+        for (let i = 0; i + 14 <= eNorm.length; i++) {
+          if (pNorm.includes(eNorm.substr(i, 14))) { exampleOverlapsMainClient = true; break }
+        }
+      }
+      const exampleNeedsFix = exAnswerMatchesMain || exProblemIsSame || exampleTautology || exampleOverlapsMainClient ||
         (exProblem && (exProblem.includes('AIが例題を改善しています') || exProblem === 'null')) ||
         (!exProblem && !exAnswer && card.problem_text)
       if (exampleNeedsFix) {
@@ -7174,22 +7184,7 @@ async function loadCardPage(cardId) {
                 <div class="bg-yellow-50 rounded-lg p-4 mb-4">
                   <pre class="card-content text-gray-800 whitespace-pre-wrap font-sans font-bold">${formatText(card.example_problem)}</pre>
                   <div id="example-diagram-card-${card.card_id || card.id || 0}" class="mt-2">
-                    ${card.example_image_url ? `<div class="text-center mt-2" id="example-img-wrapper-${card.card_id || card.id || 0}">
-                      <img src="${card.example_image_url}" alt="例題の図" onclick="window._expandSongImage && window._expandSongImage(this.src)" class="w-full max-w-[600px] h-auto rounded-2xl border-3 border-purple-200 shadow-lg mx-auto cursor-pointer hover:scale-[1.02] transition-transform">
-                      <div class="flex justify-center items-center gap-2 mt-1 flex-wrap">
-                        <span class="text-[10px] text-gray-400">例題の図</span>
-                        <button onclick="generateExampleDiagramApp('${(card.card_id || card.id || 0)}', '${(card.card_title||'').replace(/[\x27\\\r\n"]/g, '')}', '${(card.example_problem||'').replace(/[\x27\\\r\n"]/g, '').substring(0,100)}', '${(card.example_solution||'').replace(/[\x27\\\r\n"]/g, '').substring(0,100)}')" class="text-[10px] text-yellow-600 underline">🖼 再生成</button>
-                        <button onclick="editExampleDiagramPrompt('${(card.card_id || card.id || 0)}', '${(card.card_title||'').replace(/[\x27\\\r\n"]/g, '')}', '${(card.example_problem||'').replace(/[\x27\\\r\n"]/g, '').substring(0,100)}', '${(card.example_solution||'').replace(/[\x27\\\r\n"]/g, '').substring(0,100)}')" class="text-[10px] text-blue-600 underline">✏️ プロンプト修正</button>
-                        <button onclick="hideExampleDiagram('${card.card_id || card.id || 0}')" class="text-[10px] text-gray-400 underline">✕ 非表示</button>
-                      </div>
-                    </div>` : `
-                    <div class="flex items-center gap-2 mt-2 p-2 bg-yellow-100 rounded-lg">
-                      <i class="fas fa-image text-yellow-600"></i>
-                      <span class="text-xs text-yellow-800 font-bold">この例題は図があるとわかりやすい</span>
-                      <button onclick="generateExampleDiagramApp('${(card.card_id || card.id || 0)}', '${(card.card_title||'').replace(/[\x27\\\r\n"]/g, '')}', '${(card.example_problem||'').replace(/[\x27\\\r\n"]/g, '').substring(0,100)}', '${(card.example_solution||'').replace(/[\x27\\\r\n"]/g, '').substring(0,100)}')" class="ml-auto bg-gradient-to-r from-yellow-500 to-orange-500 text-white px-3 py-1 rounded-lg text-xs font-bold shadow hover:shadow-md transition">
-                        <i class="fas fa-wand-magic-sparkles mr-1"></i>AIに図をかいてもらう
-                      </button>
-                    </div>`}
+                    ${card.example_image_url ? exampleImageHtml(card.card_id || card.id || 0, card.example_image_url, '例題の図') : exampleEmptyHtml(card.card_id || card.id || 0)}
                   </div>
                 </div>
                 ${card.example_solution ? `
@@ -9081,6 +9076,7 @@ window.deleteCardImage = deleteCardImage
 
 // ========== プロンプト入力付き画像生成モーダル ==========
 function openPromptImageGenerate(cardId, mode) {
+  if (mode === 'example') { editExampleDiagramPrompt(cardId); return }
   const rawCd = window.currentCardData || {}
   const cd = rawCd.card || rawCd
   const answerObj = rawCd.answer || {}
@@ -9091,9 +9087,8 @@ function openPromptImageGenerate(cardId, mode) {
   
   // ヒント図のルール（じっくりコースの例題図と同じ）。答えは入れない（禁止ワードはサーバーが別途処理する）
   const hintRules = '【ヒント図のルール】\n- 答え・計算結果・比の値・まとめの式は図に書かない（「？」や空欄にする）\n- 選択肢に書かれた比や数値は図に写さない\n- 矢印（→）や×・+などの変形操作と、変形後の結果は描かない\n- 問題の条件（もとになる比・数量など）だけを示し、正解が分かる情報は入れない'
-  const defaultPrompt = mode === 'replace'
-    ? `${cardTitle}\n${problemText.substring(0, 300)}\n\n${hintRules}`
-    : `${cardTitle}\n${problemText.substring(0, 300)}${answerText ? '\n\n【正解の数値・解答データ】\n' + answerText : ''}${answerExplanation ? '\n【解説】' + answerExplanation.substring(0, 200) : ''}`
+  // 答え・解説はプロンプトに入れない（入れると図の説明文に表示されてしまうため）。答えは禁止ワードとして別送する
+  const defaultPrompt = `${cardTitle}\n${problemText.substring(0, 300)}\n\n${hintRules}`
   
   const modeLabel = mode === 'nb_pro' ? '⭐ AI高精度画像' : mode === 'jsxgraph' ? '📊 JSXGraphグラフ再生成' : '🔄 AI画像で差し替え'
   const modeColor = mode === 'nb_pro' ? 'pink' : mode === 'jsxgraph' ? 'blue' : 'purple'
@@ -9120,10 +9115,7 @@ function openPromptImageGenerate(cardId, mode) {
       <div class="bg-green-50 border border-green-200 rounded-xl p-3 mb-3">
         <p class="text-xs font-bold text-green-800 mb-1"><i class="fas fa-check-circle mr-1"></i>この問題の解答データ（自動取得済）:</p>
         <p class="text-xs text-green-700 whitespace-pre-wrap">${answerText.substring(0, 300)}</p>
-        ${mode === 'replace'
-          ? '<p class="text-xs text-green-700 mt-1">※ 答えは図に描かれないよう自動で禁止されます（プロンプトには入れません）</p>'
-          : `<button onclick="document.getElementById('prompt-gen-text').value += '\\n\\n' + document.querySelector('.answer-data-copy').textContent" class="text-xs text-green-600 underline mt-1"><i class="fas fa-copy mr-1"></i>プロンプトに追加</button>
-        <span class="answer-data-copy hidden">${answerText.substring(0, 300)}</span>`}
+        <p class="text-xs text-green-700 mt-1">※ 答えは図に描かれないよう自動で禁止されます（プロンプトには入れません）</p>
       </div>` : `
       <div class="bg-yellow-50 border border-yellow-200 rounded-xl p-3 mb-3">
         <p class="text-xs font-bold text-yellow-800"><i class="fas fa-exclamation-triangle mr-1"></i>解答データが未設定です</p>
@@ -16687,79 +16679,122 @@ async function shrinkImageDataUrlForSave(dataUrl) {
   }
 }
 
-// ★ 例題の図解をAI生成（app.js側）
-async function generateExampleDiagramApp(cardId, cardTitle, exampleProblem, exampleSolution) {
-  const area = document.getElementById('example-diagram-card-' + cardId)
+// ★ 例題の図（問題の図と同じ操作: 編集・プロンプト指示・差し替え・削除・資料追加・非表示）
+// 編集系・生成系のボタンは教師・管理者のみ表示する（生徒画面には出さない）
+const EXAMPLE_DIAGRAM_RULES = '\n【例題の図のルール】\n' +
+  '- 答え・解答・正解の文字や数値を図に書かない（「？」や空欄にする）\n' +
+  '- 選択肢の枠や記号（A・B・C、①②③、ア・イ・ウ）を図に描かない。二択・三択の形式の図にしない\n' +
+  '- 計算結果・比の値・まとめの式は図に書かない\n' +
+  '- 教科書のイラスト風。児童にわかりやすい色使い。文字は大きく日本語で。白い背景'
+
+function exampleDiagramCardData() {
+  const rawCd = window.currentCardData || {}
+  return rawCd.card || rawCd || {}
+}
+
+function exampleDiagramForbiddenWords() {
+  const rawCd = window.currentCardData || {}
+  const cd = rawCd.card || rawCd || {}
+  const answerObj = rawCd.answer || {}
+  return [cd.example_answer, cd.example_solution, cd.answer, cd.correct_answer, answerObj.answer_text]
+    .filter(Boolean).map(w => String(w).trim()).filter(w => w.length > 0)
+}
+
+function exampleDiagramArea(cardId) {
+  return document.getElementById('example-diagram-card-' + cardId)
+}
+
+// 例題の図の表示HTML（教師・管理者には編集系ボタンも出す）
+function exampleImageHtml(cardId, url, caption) {
+  const id = String(cardId)
+  const label = caption || '例題の図'
+  const manage = canEditEnvironmentItems()
+  const btn = 'text-[10px] underline'
+  let html = '<div class="text-center mt-2" id="example-img-wrapper-' + id + '">' +
+    '<img src="' + url + '" alt="' + label + '" onclick="window._expandSongImage && window._expandSongImage(this.src)" class="w-full max-w-[600px] h-auto rounded-2xl border-3 border-purple-200 shadow-lg mx-auto cursor-pointer hover:scale-[1.02] transition-transform">' +
+    '<div class="flex justify-center items-center gap-2 mt-1 flex-wrap">' +
+    '<span class="text-[10px] text-gray-400">' + label + '</span>' +
+    '<button onclick="hideExampleDiagram(\'' + id + '\')" class="' + btn + ' text-gray-400">✕ 非表示</button>'
+  if (manage) {
+    html +=
+      '<button onclick="openImageEditor(' + id + ', \'example\')" class="' + btn + ' text-blue-500">編集</button>' +
+      '<button onclick="openPromptImageGenerate(' + id + ', \'example\')" class="' + btn + ' text-purple-500">プロンプト指示</button>' +
+      '<button onclick="replaceExampleImage(' + id + ')" class="' + btn + ' text-gray-500">差し替え</button>' +
+      '<button onclick="deleteExampleImage(' + id + ')" class="' + btn + ' text-red-500">削除</button>' +
+      '<button onclick="openCardResourceAddDialog(' + id + ')" class="' + btn + ' text-amber-600 font-bold">資料追加</button>'
+  }
+  html += '</div></div>'
+  return html
+}
+
+// 例題の図がないときの表示（生成ボタンは教師・管理者のみ）
+function exampleEmptyHtml(cardId) {
+  if (!canEditEnvironmentItems()) return ''
+  const id = String(cardId)
+  return '<div class="flex items-center gap-2 mt-2 p-2 bg-yellow-100 rounded-lg">' +
+    '<i class="fas fa-image text-yellow-600"></i>' +
+    '<span class="text-xs text-yellow-800 font-bold">この例題は図があるとわかりやすい</span>' +
+    '<button onclick="generateExampleDiagramApp(\'' + id + '\')" class="ml-auto bg-gradient-to-r from-yellow-500 to-orange-500 text-white px-3 py-1 rounded-lg text-xs font-bold shadow hover:shadow-md transition">' +
+    '<i class="fas fa-wand-magic-sparkles mr-1"></i>AIに図をかいてもらう</button></div>'
+}
+
+// 例題の図を生成して保存し、表示を更新する（共通処理）
+async function runExampleDiagramGenerate(cardId, promptBody) {
+  const area = exampleDiagramArea(cardId)
   if (!area) return
   area.innerHTML = '<div class="text-center py-3"><i class="fas fa-spinner fa-spin text-yellow-500 text-xl"></i><p class="text-xs text-yellow-600 mt-1 font-bold">AIが例題の図を描いています...</p></div>'
+  const cd = exampleDiagramCardData()
+  const forbiddenWords = exampleDiagramForbiddenWords()
+  const prompt = promptBody + EXAMPLE_DIAGRAM_RULES +
+    (forbiddenWords.length > 0 ? '\n- 以下の単語・数字は図に絶対に書かない（禁止）: ' + forbiddenWords.join(', ') : '')
   try {
-    // ★ 例題の答え（exampleSolution）を禁止ワードとして送信（図に表示させない）
-    // また本題の答えも取得して禁止ワードに含める
-    const rawCd = window.currentCardData || {}
-    const cd = rawCd.card || rawCd || {}
-    const answerObj = rawCd.answer || {}
-    const mainAnswer = cd.answer || cd.correct_answer || answerObj.answer_text || ''
-    const exampleAnswer = cd.example_answer || ''
-    const forbiddenWords = [exampleAnswer, exampleSolution, mainAnswer].filter(Boolean).map(w => w.trim()).filter(w => w.length > 0)
-    
-    const prompt = '日本の小学校の教科書に載る例題の図解を描いてください。\n' +
-      '【カード】' + cardTitle + '\n' +
-      '【例題】' + ((cd.example_problem || exampleProblem || '')) + '\n' +
-      '★★★重要ルール★★★\n' +
-      '- 答え・解答・正解の文字を図の中に絶対に書かないこと\n' +
-      '- 答えの数値や単語を図に表示せず、代わりに「？」や空欄にする\n' +
-      '- 解き方の説明図にしないこと。計算の結果・比の値・分数の答え・まとめの式（例: 2÷7＝2/7）は一切書かない\n' +
-      '- 問いの答えになる数・記号・分数は図のどこにも書かず、「？」の枠にする\n' +
-      '- 例題文の選択肢（ア・イ・ウなど）は記号と文章だけを描き、選択肢に書かれた比や数値（例: 4:10、4:7）は図に写さない\n' +
-      '- 矢印（→）やかけ算・たし算などの変形操作（例: ×2、+2）と、変形後の結果の数や図は描かない\n' +
-      '- 図は問題の条件（もとになる比など）を示すだけにし、どの選択肢が正しいかが分かる情報を入れない\n' +
-      (forbiddenWords.length > 0 ? '- 以下の単語・数字は図に絶対に書かない（禁止）: ' + forbiddenWords.join(', ') + '\n' : '') +
-      '条件：教科書のイラスト風。児童にわかりやすい色使い。文字は大きく日本語で。幾何の図形は正確に描く。ラベル（頂点名ABCD等）を明確に。白い背景。'
     const res = await axios.post('/api/ai/generate-image', {
       prompt: prompt,
-      card_title: cardTitle,
-      problem_text: exampleProblem, prefer_image: true,
-      // 禁止ワードをサーバーに送信
+      card_title: cd.card_title || cd.title || '',
+      problem_text: cd.example_problem || '',
+      prefer_image: true,
       forbidden_answer: forbiddenWords.join(', ')
     })
     const d = res.data
-    if (d.success && d.image_url) {
-      const imgUrl = await shrinkImageDataUrlForSave(d.image_url)
-      // 例題画像をカードに保存
-      try {
-        const saveRes = await axios.put('/api/card/' + cardId, { example_image_url: imgUrl })
-        if (!saveRes.data || saveRes.data.success === false) throw new Error(saveRes.data?.error || '保存に失敗しました')
-      } catch (saveErr) {
-        console.error('例題の図の保存に失敗:', saveErr)
-        alert('例題の図は生成できましたが、保存に失敗しました（カードを移動すると消えます）。もう一度お試しください。\n' + (saveErr.response?.data?.error || saveErr.message))
-      }
-      area.innerHTML = '<div class="text-center mt-2" id="example-img-wrapper-' + cardId + '">' +
-        '<img src="' + imgUrl + '" alt="例題の図" onclick="window._expandSongImage && window._expandSongImage(this.src)" class="w-full max-w-[600px] h-auto rounded-2xl border-3 border-purple-200 shadow-lg mx-auto cursor-pointer hover:scale-[1.02] transition-transform">' +
-        '<div class="flex justify-center items-center gap-2 mt-1 flex-wrap">' +
-        '<span class="text-[10px] text-gray-400">' + (d.model || 'AI') + ' / ' + Math.round((d.generation_time_ms || 0) / 1000) + '秒</span>' +
-        '<button onclick="generateExampleDiagramApp(\'' + cardId + '\',\'' + cardTitle.replace(/[\x27\\\r\n"]/g, '') + '\',\'' + exampleProblem.replace(/[\x27\\\r\n"]/g, '').substring(0, 80) + '\',\'' + (exampleSolution || '').replace(/[\x27\\\r\n"]/g, '').substring(0, 80) + '\')" class="text-[10px] text-yellow-600 underline">🖼 再生成</button>' +
-        '<button onclick="editExampleDiagramPrompt(\'' + cardId + '\',\'' + cardTitle.replace(/[\x27\\\r\n"]/g, '') + '\',\'' + exampleProblem.replace(/[\x27\\\r\n"]/g, '').substring(0, 80) + '\',\'' + (exampleSolution || '').replace(/[\x27\\\r\n"]/g, '').substring(0, 80) + '\')" class="text-[10px] text-blue-600 underline">✏️ プロンプト修正</button>' +
-        '<button onclick="hideExampleDiagram(\'' + cardId + '\')" class="text-[10px] text-gray-400 underline">✕ 非表示</button>' +
-        '</div></div>'
-    } else {
-      area.innerHTML = '<p class="text-xs text-red-500 mt-1">図の生成に失敗 <button onclick="generateExampleDiagramApp(\'' + cardId + '\',\'' + cardTitle.replace(/[\x27\\\r\n"]/g, '') + '\',\'' + exampleProblem.replace(/[\x27\\\r\n"]/g, '').substring(0, 80) + '\',\'' + (exampleSolution || '').replace(/[\x27\\\r\n"]/g, '').substring(0, 80) + '\')" class="text-yellow-600 underline">再試行</button></p>'
+    if (!(d.success && d.image_url)) {
+      area.innerHTML = '<p class="text-xs text-red-500 mt-1">図の生成に失敗 <button onclick="generateExampleDiagramApp(\'' + cardId + '\')" class="text-yellow-600 underline">再試行</button></p>'
+      return
     }
+    const imgUrl = await shrinkImageDataUrlForSave(d.image_url)
+    try {
+      const saveRes = await axios.put('/api/card/' + cardId, { example_image_url: imgUrl })
+      if (!saveRes.data || saveRes.data.success === false) throw new Error(saveRes.data?.error || '保存に失敗しました')
+    } catch (saveErr) {
+      console.error('例題の図の保存に失敗:', saveErr)
+      alert('例題の図は生成できましたが、保存に失敗しました（カードを移動すると消えます）。もう一度お試しください。\n' + (saveErr.response?.data?.error || saveErr.message))
+    }
+    area.innerHTML = exampleImageHtml(cardId, imgUrl, '例題の図')
   } catch (e) {
     area.innerHTML = '<p class="text-xs text-red-500 mt-1">通信エラー: ' + e.message + '</p>'
   }
 }
+
+// ★ 例題の図解をAI生成（教師・管理者のみ。引数は互換のため受け取るが、カードデータから組み立てる）
+async function generateExampleDiagramApp(cardId) {
+  if (!canEditEnvironmentItems()) { alert('例題の図の生成は教師・管理者のみ行えます'); return }
+  const cd = exampleDiagramCardData()
+  const base = '日本の小学校の教科書に載る例題の図解を描いてください。\n' +
+    '【カード】' + (cd.card_title || cd.title || '') + '\n' +
+    '【例題】' + (cd.example_problem || '')
+  await runExampleDiagramGenerate(cardId, base)
+}
 window.generateExampleDiagramApp = generateExampleDiagramApp
 
-// 例題の図: プロンプト修正（モーダルでプロンプト編集→再生成）
-function editExampleDiagramPrompt(cardId, cardTitle, exampleProblem, exampleSolution) {
+// 例題の図: プロンプト指示（モーダルでプロンプトを編集→生成）
+function editExampleDiagramPrompt(cardId) {
+  if (!canEditEnvironmentItems()) return
   const existingModal = document.getElementById('edit-example-prompt-modal')
   if (existingModal) existingModal.remove()
 
+  const cd = exampleDiagramCardData()
   const defaultPrompt = '日本の小学校の教科書に載る例題の図解を描いてください。\n' +
-    '【カード】' + (cardTitle || '') + '\n' +
-    '【例題】' + (exampleProblem || '') + '\n' +
-    '★★重要：答え・正解・解答の文字列を図に絶対に書かない。「？」や空欄にする★★\n' +
-    '条件：教科書のイラスト風。児童にわかりやすい色使い。文字は大きく日本語で。幾何の図形は正確に描く。ラベル（頂点名ABCD等）を明確に。白い背景。'
+    '【カード】' + (cd.card_title || cd.title || '') + '\n' +
+    '【例題】' + (cd.example_problem || '')
 
   const modal = document.createElement('div')
   modal.id = 'edit-example-prompt-modal'
@@ -16767,17 +16802,17 @@ function editExampleDiagramPrompt(cardId, cardTitle, exampleProblem, exampleSolu
   modal.innerHTML = `
     <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[80vh] overflow-y-auto p-6">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="text-lg font-bold text-gray-800"><i class="fas fa-pencil-alt text-blue-500 mr-2"></i>例題の図 プロンプト修正</h3>
+        <h3 class="text-lg font-bold text-gray-800"><i class="fas fa-pencil-alt text-blue-500 mr-2"></i>例題の図 プロンプト指示</h3>
         <button onclick="document.getElementById('edit-example-prompt-modal').remove()" class="text-gray-400 hover:text-gray-600"><i class="fas fa-times text-xl"></i></button>
       </div>
       <div class="mb-3">
         <label class="block text-sm font-bold text-gray-700 mb-1"><i class="fas fa-image text-yellow-500 mr-1"></i>図の内容を指定</label>
         <textarea id="edit-example-prompt-text" rows="8" class="w-full p-3 border-2 border-blue-200 rounded-xl text-sm focus:border-blue-400 focus:outline-none">${defaultPrompt}</textarea>
-        <p class="text-xs text-gray-400 mt-1">💡 問題の内容や正解のデータを含めると、より正確な図が生成されます。</p>
+        <p class="text-xs text-gray-400 mt-1">💡 答え・選択肢の枠（A・B・Cなど）は図に描かれないよう自動で禁止されます。</p>
       </div>
       <div class="flex gap-3 mt-4">
         <button onclick="executeEditExampleDiagram('${cardId}')" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white py-2.5 rounded-xl font-bold text-sm transition">
-          <i class="fas fa-magic mr-1"></i>この内容で再生成
+          <i class="fas fa-magic mr-1"></i>この内容で生成
         </button>
         <button onclick="document.getElementById('edit-example-prompt-modal').remove()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 py-2.5 rounded-xl font-bold text-sm transition">キャンセル</button>
       </div>
@@ -16786,57 +16821,88 @@ function editExampleDiagramPrompt(cardId, cardTitle, exampleProblem, exampleSolu
 }
 window.editExampleDiagramPrompt = editExampleDiagramPrompt
 
-// 例題の図: プロンプト修正→実行
+// 例題の図: プロンプト指示→実行
 async function executeEditExampleDiagram(cardId) {
+  if (!canEditEnvironmentItems()) return
   const promptText = document.getElementById('edit-example-prompt-text')?.value || ''
   document.getElementById('edit-example-prompt-modal')?.remove()
-
-  const area = document.getElementById('example-diagram-card-' + cardId)
-  if (!area) return
-  area.innerHTML = '<div class="text-center py-3"><i class="fas fa-spinner fa-spin text-blue-500 text-xl"></i><p class="text-xs text-blue-600 mt-1 font-bold">プロンプト指定で図を生成中...</p></div>'
-  try {
-    // 禁止ワード取得
-    const rawCd2 = window.currentCardData || {}
-    const cd2 = rawCd2.card || rawCd2 || {}
-    const ansObj2 = rawCd2.answer || {}
-    const forbiddenWords2 = [cd2.example_answer, cd2.answer, cd2.correct_answer, ansObj2.answer_text].filter(Boolean).map(w => w.toString().trim()).filter(w => w.length > 0)
-    
-    const res = await axios.post('/api/ai/generate-image', {
-      prompt: promptText,
-      prefer_image: true,
-      forbidden_answer: forbiddenWords2.join(', ')
-    })
-    const d = res.data
-    if (d.success && d.image_url) {
-      const imgUrl = await shrinkImageDataUrlForSave(d.image_url)
-      try {
-        const saveRes = await axios.put('/api/card/' + cardId, { example_image_url: imgUrl })
-        if (!saveRes.data || saveRes.data.success === false) throw new Error(saveRes.data?.error || '保存に失敗しました')
-      } catch (saveErr) {
-        console.error('例題の図の保存に失敗:', saveErr)
-        alert('例題の図は生成できましたが、保存に失敗しました（カードを移動すると消えます）。もう一度お試しください。\n' + (saveErr.response?.data?.error || saveErr.message))
-      }
-      const rawCd = window.currentCardData || {}
-      const cd = rawCd.card || rawCd || {}
-      const ct = (cd.card_title || '').replace(/'/g, '')
-      const ep = (cd.example_problem || '').replace(/[\x27\\\r\n"]/g, '').substring(0, 80)
-      const es = (cd.example_solution || '').replace(/[\x27\\\r\n"]/g, '').substring(0, 80)
-      area.innerHTML = '<div class="text-center mt-2" id="example-img-wrapper-' + cardId + '">' +
-        '<img src="' + imgUrl + '" alt="例題の図" onclick="window._expandSongImage && window._expandSongImage(this.src)" class="w-full max-w-[600px] h-auto rounded-2xl border-3 border-purple-200 shadow-lg mx-auto cursor-pointer hover:scale-[1.02] transition-transform">' +
-        '<div class="flex justify-center items-center gap-2 mt-1 flex-wrap">' +
-        '<span class="text-[10px] text-gray-400">' + (d.model || 'AI') + ' / ' + Math.round((d.generation_time_ms || 0) / 1000) + '秒</span>' +
-        '<button onclick="generateExampleDiagramApp(\'' + cardId + '\',\'' + ct + '\',\'' + ep + '\',\'' + es + '\')" class="text-[10px] text-yellow-600 underline">🖼 再生成</button>' +
-        '<button onclick="editExampleDiagramPrompt(\'' + cardId + '\',\'' + ct + '\',\'' + ep + '\',\'' + es + '\')" class="text-[10px] text-blue-600 underline">✏️ プロンプト修正</button>' +
-        '<button onclick="hideExampleDiagram(\'' + cardId + '\')" class="text-[10px] text-gray-400 underline">✕ 非表示</button>' +
-        '</div></div>'
-    } else {
-      area.innerHTML = '<p class="text-xs text-red-500 mt-1">図の生成に失敗 <button onclick="editExampleDiagramPrompt(\'' + cardId + '\')" class="text-blue-600 underline">再試行</button></p>'
-    }
-  } catch (e) {
-    area.innerHTML = '<p class="text-xs text-red-500 mt-1">通信エラー: ' + e.message + '</p>'
-  }
+  await runExampleDiagramGenerate(cardId, promptText)
 }
 window.executeEditExampleDiagram = executeEditExampleDiagram
+
+// 例題の図: 差し替え（AIで作り直す / URL / ファイル）
+function replaceExampleImage(cardId) {
+  if (!canEditEnvironmentItems()) return
+  document.getElementById('example-replace-modal')?.remove()
+  const modal = document.createElement('div')
+  modal.id = 'example-replace-modal'
+  modal.className = 'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
+  modal.innerHTML = `
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-gray-800">例題の図を差し替え</h3>
+        <button onclick="document.getElementById('example-replace-modal').remove()" class="text-gray-400 hover:text-gray-600"><i class="fas fa-times text-xl"></i></button>
+      </div>
+      <div class="space-y-3">
+        <button onclick="document.getElementById('example-replace-modal').remove(); openPromptImageGenerate(${cardId}, 'example')" class="w-full bg-purple-500 hover:bg-purple-600 text-white py-2.5 rounded-xl font-bold text-sm transition"><i class="fas fa-magic mr-1"></i>プロンプト指示で作り直す</button>
+        <div class="border rounded-xl p-3">
+          <label class="block text-sm font-bold text-gray-700 mb-1">画像のURLで差し替え</label>
+          <input id="example-replace-url" type="text" placeholder="https://..." class="w-full p-2 border rounded-lg text-sm">
+          <button onclick="exampleReplaceByUrl(${cardId})" class="mt-2 w-full bg-gray-700 hover:bg-gray-800 text-white py-2 rounded-lg text-sm font-bold">URLで差し替え</button>
+        </div>
+        <div class="border rounded-xl p-3">
+          <label class="block text-sm font-bold text-gray-700 mb-1">ファイルから選ぶ</label>
+          <input id="example-replace-file" type="file" accept="image/*" onchange="exampleReplaceByFile(${cardId}, this.files && this.files[0])" class="text-sm">
+        </div>
+      </div>
+    </div>`
+  document.body.appendChild(modal)
+}
+window.replaceExampleImage = replaceExampleImage
+
+async function exampleSaveImageUrl(cardId, imgUrl) {
+  const saveRes = await axios.put('/api/card/' + cardId, { example_image_url: imgUrl })
+  if (!saveRes.data || saveRes.data.success === false) throw new Error(saveRes.data?.error || '保存に失敗しました')
+  const area = exampleDiagramArea(cardId)
+  if (area) area.innerHTML = exampleImageHtml(cardId, imgUrl, '例題の図')
+  document.getElementById('example-replace-modal')?.remove()
+}
+
+async function exampleReplaceByUrl(cardId) {
+  const url = (document.getElementById('example-replace-url')?.value || '').trim()
+  if (!/^https?:\/\//.test(url)) { alert('http(s):// で始まる画像URLを入力してください'); return }
+  try { await exampleSaveImageUrl(cardId, url) } catch (e) { alert('差し替えに失敗しました: ' + (e.response?.data?.error || e.message)) }
+}
+window.exampleReplaceByUrl = exampleReplaceByUrl
+
+function exampleReplaceByFile(cardId, file) {
+  if (!file) return
+  if (!/^image\//.test(file.type || '')) { alert('画像ファイルを選んでください'); return }
+  const reader = new FileReader()
+  reader.onload = async () => {
+    try {
+      const imgUrl = await shrinkImageDataUrlForSave(String(reader.result))
+      await exampleSaveImageUrl(cardId, imgUrl)
+    } catch (e) { alert('差し替えに失敗しました: ' + (e.response?.data?.error || e.message)) }
+  }
+  reader.readAsDataURL(file)
+}
+window.exampleReplaceByFile = exampleReplaceByFile
+
+// 例題の図: 削除（保存を消して生成ボタンの表示に戻す）
+async function deleteExampleImage(cardId) {
+  if (!canEditEnvironmentItems()) return
+  if (!confirm('例題の図を削除しますか？')) return
+  try {
+    const saveRes = await axios.put('/api/card/' + cardId, { example_image_url: '' })
+    if (!saveRes.data || saveRes.data.success === false) throw new Error(saveRes.data?.error || '削除に失敗しました')
+    const area = exampleDiagramArea(cardId)
+    if (area) area.innerHTML = exampleEmptyHtml(cardId)
+  } catch (e) {
+    alert('削除に失敗しました: ' + (e.response?.data?.error || e.message))
+  }
+}
+window.deleteExampleImage = deleteExampleImage
 
 // 例題の図: 非表示トグル
 function hideExampleDiagram(cardId) {
@@ -38934,9 +39000,11 @@ window.openCameraForCard = openCameraForCard
 // - 元に戻す / やり直し
 // - 保存してカードに反映
 // ====================================================================
-function openImageEditor(cardId) {
-  // カードの画像を取得
-  const container = document.getElementById('card-image-container-' + cardId)
+function openImageEditor(cardId, target) {
+  // カードの画像を取得（target='example' のときは例題の図を編集し、例題の図として保存する）
+  const isExample = target === 'example'
+  const tgt = isExample ? 'example' : 'problem'
+  const container = document.getElementById(isExample ? 'example-img-wrapper-' + cardId : 'card-image-container-' + cardId)
   const img = container ? container.querySelector('img') : null
   if (!img || !img.src) {
     alert('編集する画像がありません')
@@ -39007,7 +39075,7 @@ function openImageEditor(cardId) {
         
         <!-- 保存 -->
         <div style="margin-left:auto;display:flex;gap:4px;">
-          <button onclick="editorSave(${cardId})" style="padding:6px 16px;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:bold;background:linear-gradient(135deg,#10b981,#059669);color:white;">
+          <button onclick="editorSave(${cardId}, '${tgt}')" style="padding:6px 16px;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:bold;background:linear-gradient(135deg,#10b981,#059669);color:white;">
             💾 保存
           </button>
         </div>
@@ -39340,7 +39408,8 @@ function editorClear() {
   }
 }
 
-async function editorSave(cardId) {
+async function editorSave(cardId, target) {
+  const isExample = target === 'example'
   const canvas = document.getElementById('editor-canvas')
   if (!canvas) return
   
@@ -39354,10 +39423,10 @@ async function editorSave(cardId) {
   
   try {
     // APIでカードに保存
-    await axios.put('/api/card/' + cardId, { problem_image_url: dataUrl })
+    await axios.put('/api/card/' + cardId, isExample ? { example_image_url: dataUrl } : { problem_image_url: dataUrl })
     
     // カード上の画像も更新
-    const container = document.getElementById('card-image-container-' + cardId)
+    const container = document.getElementById(isExample ? 'example-img-wrapper-' + cardId : 'card-image-container-' + cardId)
     if (container) {
       const img = container.querySelector('img')
       if (img) img.src = dataUrl
@@ -43766,8 +43835,20 @@ function isAudioUrl(url) {
 window.isAudioUrl = isAudioUrl
 
 // メディアURLに応じた表示HTMLを生成（カード用）
+// 図のキャプション用: 答え・解説・ヒント図ルールなどの生成指示を除き、短い説明だけを返す。
+// 長い場合は空を返し、呼び出し側で既定の文言（問題の図など）を使う
+function sanitizeMediaCaption(text) {
+  let s = String(text || '')
+  const cut = s.search(/【(正解|答え|解答|解説|ヒント図|禁止)/)
+  if (cut >= 0) s = s.slice(0, cut)
+  s = s.replace(/[\r\n]+/g, ' ').replace(/[<>"']/g, '').replace(/\s+/g, ' ').trim()
+  return s.length > 120 ? s.slice(0, 120) + '…' : s
+}
+window.sanitizeMediaCaption = sanitizeMediaCaption
+
 function renderMediaEmbed(url, cardId, description, options = {}) {
   const { showEdit = true, showReplace = true, maxHeight = '400px' } = options
+  const cap = (fallback) => sanitizeMediaCaption(description) || fallback
   const ytId = isYouTubeUrl(url)
   
   if (ytId) {
@@ -43777,7 +43858,7 @@ function renderMediaEmbed(url, cardId, description, options = {}) {
           <iframe src="https://www.youtube.com/embed/${ytId}" class="w-full" style="height:315px;" frameborder="0" allowfullscreen></iframe>
         </div>
         <div class="mt-1 flex items-center justify-center gap-2 flex-wrap">
-          <p class="text-xs text-gray-500"><i class="fas fa-video mr-1"></i>${description || 'YouTube動画'}</p>
+          <p class="text-xs text-gray-500"><i class="fas fa-video mr-1"></i>${cap('YouTube動画')}</p>
           <button onclick="toggleCardImage(${cardId})" class="text-xs text-indigo-500 hover:text-indigo-700 underline" id="card-image-toggle-${cardId}"><i class="fas fa-eye-slash mr-1"></i>非表示</button>
           ${showReplace ? `<button onclick="replaceCardImage(${cardId})" class="text-xs text-gray-500 hover:text-gray-700 underline">差し替え</button>` : ''}
           <button onclick="deleteCardMedia(${cardId})" class="text-xs text-red-500 hover:text-red-700 underline"><i class="fas fa-trash mr-1"></i>削除</button>
@@ -43797,7 +43878,7 @@ function renderMediaEmbed(url, cardId, description, options = {}) {
           </video>
         </div>
         <div class="mt-1 flex items-center justify-center gap-2 flex-wrap">
-          <p class="text-xs text-gray-500"><i class="fas fa-video mr-1"></i>${description || '動画'}</p>
+          <p class="text-xs text-gray-500"><i class="fas fa-video mr-1"></i>${cap('動画')}</p>
           <button onclick="toggleCardImage(${cardId})" class="text-xs text-indigo-500 hover:text-indigo-700 underline" id="card-image-toggle-${cardId}"><i class="fas fa-eye-slash mr-1"></i>非表示</button>
           ${showReplace ? `<button onclick="replaceCardImage(${cardId})" class="text-xs text-gray-500 hover:text-gray-700 underline">差し替え</button>` : ''}
           <button onclick="deleteCardMedia(${cardId})" class="text-xs text-red-500 hover:text-red-700 underline"><i class="fas fa-trash mr-1"></i>削除</button>
@@ -43828,7 +43909,7 @@ function renderMediaEmbed(url, cardId, description, options = {}) {
           <p class="text-xs text-gray-500 mt-2"><i class="fas fa-info-circle mr-1"></i>再生ボタンを押して音声を聞きましょう</p>
         </div>
         <div class="mt-2 flex items-center justify-center gap-2 flex-wrap">
-          <p class="text-xs text-gray-500"><i class="fas fa-music mr-1"></i>${description || '音声'}</p>
+          <p class="text-xs text-gray-500"><i class="fas fa-music mr-1"></i>${cap('音声')}</p>
           <button onclick="toggleCardImage(${cardId})" class="text-xs text-indigo-500 hover:text-indigo-700 underline" id="card-image-toggle-${cardId}"><i class="fas fa-eye-slash mr-1"></i>非表示</button>
           ${showReplace ? `<button onclick="replaceCardImage(${cardId})" class="text-xs text-gray-500 hover:text-gray-700 underline">差し替え</button>` : ''}
           <button onclick="deleteCardMedia(${cardId})" class="text-xs text-red-500 hover:text-red-700 underline"><i class="fas fa-trash mr-1"></i>削除</button>
@@ -43841,7 +43922,7 @@ function renderMediaEmbed(url, cardId, description, options = {}) {
   return `
     <div class="mt-4 text-center" id="card-image-container-${cardId}">
       <div id="card-image-body-${cardId}" class="relative inline-block" style="width:100%;max-width:600px;">
-        <img src="${url}" alt="${description || '問題の図'}" 
+        <img src="${url}" alt="${cap('問題の図')}" 
              class="w-full h-auto rounded-2xl shadow-lg mx-auto border-3 border-purple-200 cursor-pointer hover:scale-[1.02] transition-transform"
              onclick="window._expandSongImage && window._expandSongImage(this.src)"
              onerror="handleImageLoadError(this, ${cardId})">
@@ -43852,7 +43933,7 @@ function renderMediaEmbed(url, cardId, description, options = {}) {
         <button onclick="event.stopPropagation(); window.bookmarkNB2Image&&window.bookmarkNB2Image(${cardId})" id="nb2-bookmark-btn-${cardId}" class="bg-gradient-to-r from-yellow-500 to-amber-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow hover:shadow-md transition"><i class="fas fa-star mr-1"></i>⭐ 保存</button>
       </div>
       <div class="mt-1 flex items-center justify-center gap-2 flex-wrap">
-        <p class="text-xs text-gray-500"><i class="fas fa-image mr-1"></i>${description || '問題の図'}</p>
+        <p class="text-xs text-gray-500"><i class="fas fa-image mr-1"></i>${cap('問題の図')}</p>
         <button onclick="event.stopPropagation(); toggleCardImage(${cardId})" class="text-xs text-indigo-500 hover:text-indigo-700 underline" id="card-image-toggle-${cardId}"><i class="fas fa-eye-slash mr-1"></i>非表示</button>
         ${showEdit ? `<button onclick="event.stopPropagation(); openImageEditor(${cardId})" class="text-xs text-blue-500 hover:text-blue-700 underline"><i class="fas fa-crop-alt mr-1"></i>編集</button>` : ''}
         <button onclick="event.stopPropagation(); openPromptImageGenerate(${cardId}, 'replace')" class="text-xs text-purple-500 hover:text-purple-700 underline"><i class="fas fa-magic mr-1"></i>プロンプト指示</button>
