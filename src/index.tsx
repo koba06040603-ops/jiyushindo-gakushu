@@ -120,6 +120,8 @@ const app = new Hono<{ Bindings: Bindings }>()
 // 素の 'gpt-image-2' は公式で Deprecated のため、現行の gpt-image-2.6-flare を使う。
 // レスポンスは data[0].b64_json。鍵・レスポンス本体はログに出さない。
 const OPENAI_IMAGE_MODEL = 'gpt-image-2.6-flare'
+// 図の文字は日本語のみ（ハングル・英語などの外国語の文字は描かせない）。全呼び出し共通で付与する。
+const IMAGE_TEXT_RULE = '\n\n【文字ルール（厳守）】図の中の文字は日本語のみ。ハングル・韓国語・英語など外国語の文字や、文字に見える記号・模様を描かないこと。日本語で書けない箇所は文字を入れず「？」か図形で表すこと。'
 async function generateOpenAIImageDataUrl(apiKey: string | undefined, prompt: string, tag: string, size: string = '1536x1024'): Promise<string> {
   if (!apiKey) {
     console.warn(`⚠️ OPENAI_API_KEY 未設定のため画像生成をスキップ (${tag})`)
@@ -130,7 +132,7 @@ async function generateOpenAIImageDataUrl(apiKey: string | undefined, prompt: st
       method: 'POST',
       headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       // JPEG で返させる（D1 の 2MB 制限内に収めるため。PNG だと超えて途中で切れる）
-      body: JSON.stringify({ model: OPENAI_IMAGE_MODEL, prompt, n: 1, size, output_format: 'jpeg', output_compression: 85, quality: 'medium' })
+      body: JSON.stringify({ model: OPENAI_IMAGE_MODEL, prompt: prompt + IMAGE_TEXT_RULE, n: 1, size, output_format: 'jpeg', output_compression: 85, quality: 'medium' })
     })
     if (!resp.ok) {
       console.warn(`⚠️ gpt-image 生成失敗 (${tag}): HTTP ${resp.status}`)
