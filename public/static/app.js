@@ -24085,33 +24085,42 @@ function showUnitGeneratorModal() {
           </div>
         </div>
 
-        <!-- 教科書の取り込み（単元ごと・教師・管理者のみ。確認した学習内容だけを生成に使う） -->
-        <div id="textbookSourcePanel" class="bg-amber-50 rounded-lg p-6 mb-6">
+        <!-- 単元の資料の取り込み（全教科・全単元共通。教師・管理者のみ。確認した内容だけを生成に使う） -->
+        <section id="textbookSourcePanel" class="bg-amber-50 rounded-lg p-6 mb-6">
           <h3 class="text-xl font-bold text-amber-800 mb-2">
-            <i class="fas fa-book-open mr-2"></i>教科書の取り込み（任意）
+            <i class="fas fa-book-open mr-2"></i>教科書・資料集・テストなどの取り込み（任意）
           </h3>
           <p class="text-sm text-gray-700 mb-3">
-            教科書のページ（PDFまたは画像）を読み込み、教師が内容を確認したものを学習カードの生成に使います。
-            原本は非公開で保存し、保存期間は1年です。教師・管理者のみ閲覧できます。
+            PDFまたは写真を入れて「読み取る」を押し、内容を確認して保存すると、この単元の問題作りに使われます。
+            原本は非公開で1年間保存し、児童には表示しません。読み取りではファイルをGoogleのAIに送るので、児童の名前や点数が写っていないものを入れてください。
           </p>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
-            <input type="file" id="tbFile" accept="application/pdf,image/jpeg,image/png,image/webp"
-                   class="md:col-span-2 p-2 border-2 border-gray-300 rounded-lg bg-white text-sm">
-            <input type="text" id="tbPageLabel" placeholder="ページ（例: p.52-55）"
-                   class="p-2 border-2 border-gray-300 rounded-lg bg-white text-sm">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+            ${MATERIAL_KIND_DEFS.map(k => `
+            <div class="bg-white border-2 border-amber-200 rounded-lg p-3">
+              <h4 class="font-bold text-gray-800"><i class="fas ${k.icon} mr-1 text-amber-600"></i>${k.label}</h4>
+              <p class="text-xs text-gray-600 mb-2">${k.note}</p>
+              <label class="block text-xs font-bold text-gray-700 mb-1" for="tbFile_${k.kind}">ファイル（複数可、1つ10MBまで）</label>
+              <input type="file" id="tbFile_${k.kind}"
+                     class="w-full p-2 border-2 border-gray-300 rounded-lg bg-white text-sm mb-2">
+              <div class="flex gap-2">
+                <input type="text" id="tbPageLabel_${k.kind}" aria-label="${k.label}のページやメモ" placeholder="${k.placeholder}"
+                       class="flex-1 min-w-0 p-2 border-2 border-gray-300 rounded-lg bg-white text-sm">
+                <button type="button" onclick="uploadTextbookSource('${k.kind}')"
+                        class="text-sm bg-amber-500 text-white px-4 py-2 rounded-lg hover:bg-amber-600 whitespace-nowrap">
+                  <i class="fas fa-upload mr-1"></i>入れる
+                </button>
+              </div>
+            </div>`).join('')}
           </div>
-          <div class="flex flex-wrap gap-2 mb-3">
-            <button type="button" onclick="uploadTextbookSource()"
-                    class="text-sm bg-amber-500 text-white px-4 py-2 rounded-lg hover:bg-amber-600">
-              <i class="fas fa-upload mr-1"></i>教科書をアップロード
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <button type="button" id="tbExtractAll" onclick="extractAllTextbookSources()"
+                    class="hidden text-sm bg-white border-2 border-amber-400 text-amber-800 px-4 py-2 rounded-lg hover:bg-amber-100">
+              まだ読み取っていない資料をまとめて読み取る（AI）
             </button>
-            <button type="button" onclick="loadTextbookSources()"
-                    class="text-sm bg-white border-2 border-amber-400 text-amber-800 px-4 py-2 rounded-lg hover:bg-amber-100">
-              この単元の取り込みを表示
-            </button>
+            <p id="textbookSourceMessage" class="text-sm text-gray-700" role="status"></p>
           </div>
           <div id="textbookSourceList" class="space-y-3 text-sm"></div>
-        </div>
+        </section>
 
         <!-- カスタマイズ（不登校・個別支援対応） -->
         <div class="bg-green-50 rounded-lg p-6">
@@ -24267,13 +24276,29 @@ function showUnitGeneratorModal() {
     }
   })
   document.getElementById('genTextbook').addEventListener('change', updateSuggestButton)
-  // 教科書の取り込み一覧は、学年・教科・教科書・単元名が変わるたびに更新する
+  // multiple / accept は innerHTML のサニタイズで取り除かれるため、表示後に設定する
+  MATERIAL_KIND_DEFS.forEach(k => {
+    const input = document.getElementById(`tbFile_${k.kind}`)
+    if (!input) return
+    input.multiple = true
+    input.accept = 'application/pdf,image/jpeg,image/png,image/webp'
+  })
+  // 取り込んだ資料の一覧は、学年・教科・教科書・単元名が変わるたびに更新する
   ;['genGrade','genSubject','genTextbook'].forEach(id => document.getElementById(id)?.addEventListener('change', () => loadTextbookSources()))
   document.getElementById('genUnitName')?.addEventListener('change', () => loadTextbookSources())
   loadTextbookSources()
 }
 
-// ===== 教科書の取り込み（単元ごと・教師・管理者のみ。原本は非公開、保存1年） =====
+// ===== 単元の資料の取り込み（教科書・資料集・テスト・その他。全教科・全単元共通、教師・管理者のみ。原本は非公開、保存1年） =====
+const MATERIAL_KIND_DEFS = [
+  { kind: 'textbook', label: '教科書', icon: 'fa-book', placeholder: 'ページ（例: p.52-55）', note: '用語・例題・学習活動をもとに、落ちのない問題を作ります。' },
+  { kind: 'reference', label: '資料集', icon: 'fa-images', placeholder: 'ページ（例: p.30-31）', note: '写真・地図・グラフ・統計などの内容を問題に生かします。' },
+  { kind: 'test', label: 'テスト', icon: 'fa-clipboard-check', placeholder: 'メモ（例: 単元末テスト 表）', note: '何が問われるかを調べるためだけに使います。同じ問題は出しません。' },
+  { kind: 'other', label: 'その他', icon: 'fa-folder-open', placeholder: 'メモ（例: 自作プリント）', note: 'プリント・指導計画・見学の資料など。' }
+]
+
+let textbookSourcesCache = []
+
 function getTextbookUnitKey() {
   return {
     grade: document.getElementById('genGrade')?.value || '',
@@ -24283,24 +24308,44 @@ function getTextbookUnitKey() {
   }
 }
 
+function isTextbookUnitKeyReady(key) {
+  return !!(key.grade && key.subject && key.textbook && key.unitName)
+}
+
+function setTextbookMessage(text) {
+  const el = document.getElementById('textbookSourceMessage')
+  if (el) el.textContent = text || ''
+}
+
 function textbookStatusLabel(status) {
   const labels = {
     uploaded: '未読み取り',
     extracted: '読み取り済み（内容を確認してください）',
-    confirmed: '確認済み（学習カードの生成に使用）',
+    confirmed: '確認済み（問題作りに使用）',
     failed: '読み取り失敗'
   }
   return labels[status] || status || ''
 }
 
-function renderTextbookSources(list) {
+function renderTextbookSources(list, discardEditId) {
   const el = document.getElementById('textbookSourceList')
   if (!el) return
+  // 一覧を描き直しても、保存前の書きかけの修正は残す
+  const drafts = {}
+  el.querySelectorAll('textarea[data-source-id]').forEach(t => {
+    if (t.value !== t.defaultValue && t.dataset.sourceId !== String(discardEditId)) drafts[t.dataset.sourceId] = t.value
+  })
+  textbookSourcesCache = list
+  const pending = list.some(s => s.status === 'uploaded' || s.status === 'failed')
+  document.getElementById('tbExtractAll')?.classList.toggle('hidden', !pending)
   if (!list.length) {
-    el.innerHTML = '<p class="text-gray-500">この単元の教科書はまだ取り込まれていません。</p>'
+    el.innerHTML = '<p class="text-gray-500">この単元の資料はまだ入っていません。</p>'
     return
   }
-  el.innerHTML = list.map(s => `
+  el.innerHTML = MATERIAL_KIND_DEFS.map(k => {
+    const items = list.filter(s => (s.kind || 'textbook') === k.kind)
+    if (!items.length) return ''
+    return `<h4 class="font-bold text-amber-800">${k.label}（${items.length}件）</h4>` + items.map(s => `
     <article class="bg-white border-2 border-amber-200 rounded-lg p-3">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
         <p class="font-bold text-gray-800">${escapeHtmlSafe(s.file_name || '（名称なし）')}${s.page_label ? '／' + escapeHtmlSafe(s.page_label) : ''}</p>
@@ -24308,17 +24353,22 @@ function renderTextbookSources(list) {
       </div>
       <p class="text-xs text-gray-500 mb-2">保存期限: ${escapeHtmlSafe(String(s.expires_at || '').slice(0, 10))}</p>
       ${s.error_message ? `<p class="text-xs text-red-600 mb-2">${escapeHtmlSafe(s.error_message)}</p>` : ''}
-      <label class="block text-xs font-bold text-gray-700 mb-1" for="tbText_${s.id}">学習内容（読み取り結果を確認・修正してから保存）</label>
-      <textarea id="tbText_${s.id}" rows="8" class="w-full p-2 border-2 border-gray-300 rounded-lg text-sm" placeholder="「読み取る」を押すと、ここに学習内容が入ります">${escapeHtmlSafe(s.extracted_text || '')}</textarea>
+      <label class="block text-xs font-bold text-gray-700 mb-1" for="tbText_${Number(s.id)}">${k.kind === 'test' ? '問われている観点' : '学習内容'}（確認・修正してから保存）</label>
+      <textarea id="tbText_${Number(s.id)}" data-source-id="${Number(s.id)}" style="min-height:12rem" class="w-full p-2 border-2 border-gray-300 rounded-lg text-sm" placeholder="「読み取る」を押すと、ここに内容が入ります。自分で書いてもかまいません">${escapeHtmlSafe(s.extracted_text || '')}</textarea>
       <div class="flex flex-wrap gap-2 mt-2">
         <button type="button" onclick="extractTextbookSource(${Number(s.id)})" class="text-sm bg-white border-2 border-amber-400 text-amber-800 px-3 py-1 rounded-lg hover:bg-amber-100">読み取る（AI）</button>
         <button type="button" onclick="confirmTextbookSource(${Number(s.id)})" class="text-sm bg-amber-500 text-white px-3 py-1 rounded-lg hover:bg-amber-600">内容を確認して保存</button>
         <button type="button" onclick="deleteTextbookSource(${Number(s.id)})" class="text-sm bg-white border-2 border-red-300 text-red-600 px-3 py-1 rounded-lg hover:bg-red-50">削除</button>
       </div>
     </article>`).join('')
+  }).join('')
+  Object.keys(drafts).forEach(id => {
+    const t = document.getElementById(`tbText_${id}`)
+    if (t) t.value = drafts[id]
+  })
 }
 
-async function loadTextbookSources() {
+async function loadTextbookSources(discardEditId) {
   const el = document.getElementById('textbookSourceList')
   const panel = document.getElementById('textbookSourcePanel')
   if (!el || !panel) return
@@ -24328,67 +24378,109 @@ async function loadTextbookSources() {
   }
   panel.style.display = ''
   const key = getTextbookUnitKey()
-  if (!key.grade || !key.subject || !key.unitName) {
-    el.innerHTML = '<p class="text-gray-500">学年・教科・単元名を入力すると、この単元の取り込みが表示されます。</p>'
+  if (!isTextbookUnitKeyReady(key)) {
+    renderTextbookSources([])
+    el.innerHTML = '<p class="text-gray-500">学年・教科・教科書会社・単元名を入れると、この単元の資料を入れられます。</p>'
     return
   }
   try {
     const res = await axios.get('/api/textbook-sources', { params: key, timeout: 30000 })
-    renderTextbookSources((res.data && res.data.sources) || [])
+    // 待っている間に別の単元へ変えていたら、古い結果は表示しない
+    if (JSON.stringify(key) !== JSON.stringify(getTextbookUnitKey())) return
+    renderTextbookSources((res.data && res.data.sources) || [], discardEditId)
   } catch (err) {
+    renderTextbookSources([])
     el.innerHTML = `<p class="text-red-600">一覧の取得に失敗しました: ${escapeHtmlSafe(err.response?.data?.error || err.message)}</p>`
   }
 }
 
-async function uploadTextbookSource() {
-  if (!canEditEnvironmentItems()) { alert('教科書の取り込みは教師・管理者のみ利用できます'); return }
+async function uploadTextbookSource(kind) {
+  if (!canEditEnvironmentItems()) { alert('資料の取り込みは教師・管理者のみ利用できます'); return }
+  const btn = event?.currentTarget
   const key = getTextbookUnitKey()
-  const file = document.getElementById('tbFile')?.files?.[0]
-  if (!key.grade || !key.subject || !key.unitName) { alert('学年・教科・単元名を先に入力してください'); return }
-  if (!file) { alert('教科書のファイル（PDFまたは画像）を選んでください'); return }
-  const fd = new FormData()
-  fd.append('file', file)
-  fd.append('grade', key.grade)
-  fd.append('subject', key.subject)
-  fd.append('textbook', key.textbook)
-  fd.append('unitName', key.unitName)
-  fd.append('pageLabel', document.getElementById('tbPageLabel')?.value || '')
-  try {
-    await axios.post('/api/textbook-sources/upload', fd, { timeout: 120000 })
-    const input = document.getElementById('tbFile')
-    if (input) input.value = ''
-    await loadTextbookSources()
-  } catch (err) {
-    alert('アップロードに失敗しました: ' + (err.response?.data?.error || err.message))
+  const input = document.getElementById(`tbFile_${kind}`)
+  const files = Array.from(input?.files || [])
+  if (!isTextbookUnitKeyReady(key)) { alert('学年・教科・教科書会社・単元名を先に入れてください'); return }
+  if (!files.length) { alert('ファイル（PDFまたは写真）を選んでください'); return }
+  const pageLabel = document.getElementById(`tbPageLabel_${kind}`)?.value || ''
+  if (btn) btn.disabled = true
+  const failed = []
+  for (let i = 0; i < files.length; i++) {
+    setTextbookMessage(`入れています… ${i + 1}/${files.length}`)
+    const fd = new FormData()
+    fd.append('file', files[i])
+    fd.append('kind', kind)
+    fd.append('grade', key.grade)
+    fd.append('subject', key.subject)
+    fd.append('textbook', key.textbook)
+    fd.append('unitName', key.unitName)
+    fd.append('pageLabel', pageLabel)
+    try {
+      await axios.post('/api/textbook-sources/upload', fd, { timeout: 120000 })
+    } catch (err) {
+      failed.push(`${files[i].name}: ${err.response?.data?.error || err.message}`)
+    }
   }
+  if (btn) btn.disabled = false
+  if (input) input.value = ''
+  setTextbookMessage(`${files.length - failed.length}件入れました。${failed.length ? `${failed.length}件は入りませんでした。` : ''}`)
+  await loadTextbookSources()
+  if (failed.length) alert('次のファイルは入りませんでした。\n' + failed.join('\n'))
+}
+
+function hasUnsavedMaterialEdit(id) {
+  const t = document.getElementById(`tbText_${id}`)
+  return !!t && t.value.trim() !== '' && (t.value !== t.defaultValue || textbookSourcesCache.some(s => s.id === id && s.status === 'confirmed'))
 }
 
 async function extractTextbookSource(id) {
   const btn = event?.currentTarget
+  if (hasUnsavedMaterialEdit(id) && !confirm('今の内容は、新しい読み取り結果に置きかわります。よろしいですか？')) return
   if (btn) { btn.disabled = true; btn.textContent = '読み取り中…' }
+  let done = false
   try {
     await axios.post(`/api/textbook-sources/${id}/extract`, {}, { timeout: 180000 })
-    await loadTextbookSources()
+    done = true
   } catch (err) {
     alert('読み取りに失敗しました: ' + (err.response?.data?.error || err.message))
-    await loadTextbookSources()
   }
+  await loadTextbookSources(done ? id : undefined)
+}
+
+async function extractAllTextbookSources() {
+  const btn = document.getElementById('tbExtractAll')
+  // 自分で書きかけている資料は上書きしない
+  const targets = textbookSourcesCache.filter(s => (s.status === 'uploaded' || s.status === 'failed') && !hasUnsavedMaterialEdit(s.id))
+  if (!targets.length) { setTextbookMessage('読み取る資料がありません。'); return }
+  if (btn) btn.disabled = true
+  let failed = 0
+  for (let i = 0; i < targets.length; i++) {
+    setTextbookMessage(`読み取っています… ${i + 1}/${targets.length}`)
+    try {
+      await axios.post(`/api/textbook-sources/${targets[i].id}/extract`, {}, { timeout: 180000 })
+    } catch (err) {
+      failed++
+    }
+  }
+  if (btn) btn.disabled = false
+  setTextbookMessage(`${targets.length - failed}件を読み取りました。${failed ? `${failed}件は失敗しました。` : ''}内容を確認して保存してください。`)
+  await loadTextbookSources()
 }
 
 async function confirmTextbookSource(id) {
   const ta = document.getElementById(`tbText_${id}`)
   const text = (ta?.value || '').trim()
-  if (!text) { alert('学習内容が空です。読み取るか、内容を入力してください。'); return }
+  if (!text) { alert('内容が空です。読み取るか、内容を入力してください。'); return }
   try {
     await axios.post(`/api/textbook-sources/${id}/confirm`, { extracted_text: text }, { timeout: 30000 })
-    await loadTextbookSources()
+    await loadTextbookSources(id)
   } catch (err) {
     alert('保存に失敗しました: ' + (err.response?.data?.error || err.message))
   }
 }
 
 async function deleteTextbookSource(id) {
-  if (!confirm('この教科書の原本と学習内容を削除します。よろしいですか？')) return
+  if (!confirm('この資料の原本と読み取った内容を削除します。よろしいですか？')) return
   try {
     await axios.delete(`/api/textbook-sources/${id}`, { timeout: 30000 })
     await loadTextbookSources()
@@ -24397,9 +24489,27 @@ async function deleteTextbookSource(id) {
   }
 }
 
+// 単元を作る前の確認。選んだだけ・未確認の資料は使われないため、そのまま作るかを尋ねる
+async function confirmUnusedMaterials() {
+  if (!document.getElementById('textbookSourcePanel') || !canEditEnvironmentItems()) return true
+  const notUploaded = MATERIAL_KIND_DEFS.reduce((n, k) => n + (document.getElementById(`tbFile_${k.kind}`)?.files?.length || 0), 0)
+  const notConfirmed = textbookSourcesCache.filter(s => s.status !== 'confirmed').length
+  const edited = textbookSourcesCache.filter(s => {
+    const t = document.getElementById(`tbText_${s.id}`)
+    return s.status === 'confirmed' && t && t.value !== t.defaultValue
+  }).length
+  const lines = []
+  if (notUploaded) lines.push(`・選んだだけで、まだ入れていないファイル: ${notUploaded}件`)
+  if (notConfirmed) lines.push(`・内容を確認して保存していない資料: ${notConfirmed}件`)
+  if (edited) lines.push(`・修正を保存していない資料: ${edited}件`)
+  if (!lines.length) return true
+  return confirm(`次のものは問題作りに使われません。\n${lines.join('\n')}\n\nこのまま単元を作りますか？`)
+}
+
 window.loadTextbookSources = loadTextbookSources
 window.uploadTextbookSource = uploadTextbookSource
 window.extractTextbookSource = extractTextbookSource
+window.extractAllTextbookSources = extractAllTextbookSources
 window.confirmTextbookSource = confirmTextbookSource
 window.deleteTextbookSource = deleteTextbookSource
 
@@ -24924,6 +25034,9 @@ async function startUnitGeneration() {
     }
     
     console.log('✅ 必須項目チェック完了')
+
+    // 入れたのに確認していない資料は生成に使われないので、先に知らせる
+    if (!(await confirmUnusedMaterials())) return
   
     // AI品質モードを取得（ラジオボタンから）
     const selectedQualityMode = document.querySelector('input[name="qualityMode"]:checked')

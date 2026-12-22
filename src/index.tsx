@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { MATERIAL_R2_PREFIX, buildMaterialExtractPrompt, buildMaterialsSection, isMaterialKind, materialKindFromKey } from './unit-materials'
 import { cors } from 'hono/cors'
 import { serveStatic } from 'hono/cloudflare-workers'
 import bcrypt from 'bcryptjs'
@@ -6591,8 +6592,10 @@ app.post('/api/courses/:courseId/regenerate-cards', async (c) => {
       return c.json({ error: 'AI API key not configured' }, 500)
     }
     
+    const materialsSection = await loadUnitMaterialsSection(env.DB, curriculumMaterialKey(curriculum))
     const prompt = `あなたは${grade}の${subject}の教師です。
 単元「${unitName}」の学習カードを${additionalCount}枚追加で作成してください。
+${materialsSection}
 ${getMikataKangaekata(subject) ? `\n【この教科の「見方・考え方」】\n${getMikataKangaekata(subject)}\n→ 問題文・解説にこの視点を反映させてください。\n` : ''}
 既存のカードタイトル: ${existingTitles}
 ※上記と重複しない内容を作成すること。
@@ -19550,9 +19553,8 @@ app.post('/api/ai/generate-course', async (c) => {
     // 🎓 v12 品質ルール（scripts/quality の評価ハーネスで 94.7点を達成）
     //    ルール本体は src/quality-rules.ts に集約。変更時は必ず回帰テストすること。
     const qualityCtx = { grade: String(grade || ''), subject: String(subject || ''), unit: String(unitName || ''), goal: String(unitGoal || '') }
-    // 教師が確認済みの教科書の学習内容（未確認の読み取り結果は使わない）
-    const textbookNotes = await loadConfirmedTextbookNotes(env.DB, { grade: String(grade || ''), subject: String(subject || ''), textbook: String(textbook || ''), unitName: String(unitName || '') })
-    const textbookSection = textbookNotes ? `\n【教科書の学習内容（教師が確認済み）】\n${textbookNotes}\n→ 上記の用語・公式・例題の型・手順に沿ってカードを作成すること。教科書にない内容は増やさないこと。\n` : ''
+    // 教師が確認済みの資料（未確認の読み取り結果は使わない）
+    const materialsSection = await loadUnitMaterialsSection(env.DB, { grade, subject, textbook, unitName })
     const selfLearningRules = buildQualityRules(qualityCtx)
     // 比例・反比例のみ：全コース共通の必須基礎（B1〜B7）＋認知レベル（ブルーム改訂版）
     const proportionMode = isProportionUnit(String(unitName || ''))
@@ -19567,7 +19569,7 @@ ${selfLearningRules}
 - 単元名: ${unitName}
 - 単元目標: ${unitGoal || '未指定'}
 - コース: ${courseInfo.name} (${difficultyDescription})
-${textbookSection}${customInfo}${mikataSection}${proportionSection}
+${materialsSection}${customInfo}${mikataSection}${proportionSection}
 【カード設計の方針】
 - 単元の学習内容を網羅的にカバーする（導入→基本→応用→まとめ）
 - ${numCards}枚で単元全体の主要な学習項目を漏れなく扱う
@@ -20145,6 +20147,8 @@ ${customization.learningStyle ? `学習スタイル: ${customization.learningSty
 ${customization.specialSupport ? `特別支援: ${customization.specialSupport}` : ''}
 ` : ''
     
+    const materialsSection = await loadUnitMaterialsSection(env.DB, { grade, subject, textbook, unitName })
+
     // 【段階的生成】基本情報のみを生成（コースは別APIで生成）
     const prompt = `${grade}${subject}「${unitName}」（${textbook}）の学習カリキュラムの基本情報をJSON形式で作成してください。
 
@@ -20153,7 +20157,7 @@ ${customization.specialSupport ? `特別支援: ${customization.specialSupport}`
 2. **すべての文字列は二重引用符で囲むこと**
 3. **JSON以外のテキストは一切出力しないこと**
 
-${customInfo}
+${customInfo}${materialsSection}
 
 出力形式（基本情報のみ）:
 {
@@ -20383,6 +20387,9 @@ ${customInfo}
     }
     
     console.log('✅ データ検証成功')
+    
+    // 単元を特定する4項目は入力値にそろえる（AIの表記ゆれで、保存後の単元と取り込んだ資料が結び付かなくなるのを防ぐ）
+    Object.assign(unitData.curriculum, { grade, subject, textbook_company: textbook, unit_name: String(unitName || '').trim() })
     
     return c.json({
       success: true,
@@ -20910,8 +20917,10 @@ app.post('/api/curriculum/:curriculumId/generate-course-problems', async (c) => 
       return c.json({ error: 'カリキュラムが見つかりません' }, 404)
     }
     
+    const materialsSection = await loadUnitMaterialsSection(env.DB, curriculumMaterialKey(curriculum))
     // AIプロンプト：コース関連問題 + 検索練習コンテンツ
     const prompt = `${curriculum.grade} ${curriculum.subject}「${curriculum.unit_name}」の問題と学習サポートコンテンツを生成。
+${materialsSection}
 
 【必須：3つのコース】
 1. ${courses.results[0]?.course_name || 'じっくりコース'}
@@ -22340,8 +22349,10 @@ app.post('/api/curriculum/:curriculumId/generate-assessment-problems', async (c)
       return c.json({ error: 'カリキュラムが見つかりません' }, 404)
     }
     
+    const materialsSection = await loadUnitMaterialsSection(env.DB, curriculumMaterialKey(curriculum))
     // AIプロンプト：評価問題のみ
     const prompt = `${curriculum.grade} ${curriculum.subject}「${curriculum.unit_name}」の評価問題を生成。
+${materialsSection}
 
 【必須：JSONのみ出力】
 {
@@ -22526,8 +22537,10 @@ app.post('/api/curriculum/:curriculumId/generate-intro-problems', async (c) => {
       `${i+1}. ${c.course_name || `コース${i+1}`}: ${c.description || ''}`
     ).join('\n')
     
+    const materialsSection = await loadUnitMaterialsSection(env.DB, curriculumMaterialKey(curriculum), { includeTest: false })
     const prompt = `あなたは${curriculum.grade}の${curriculum.subject}の、子どもの心をつかむのが得意な先生です。
 「${curriculum.unit_name}」の${numCourses}つのコースの**導入問題**を作ってください。
+${materialsSection}
 ${getMikataKangaekata(curriculum.subject) ? `\n【この教科の「見方・考え方」】\n${getMikataKangaekata(curriculum.subject)}\n→ 導入問題の切り口にこの教科ならではの「見方・考え方」を反映させ、児童生徒が自然と教科の思考の視点を使えるようにしてください。\n` : ''}
 ★★★ 最も大切なこと ★★★
 導入問題は「テスト」ではありません。「学びへの招待状」です。
@@ -22775,6 +22788,7 @@ app.post('/api/curriculum/:curriculumId/generate-additional-problems', async (c)
       return c.json({ error: 'カリキュラムが見つかりません' }, 404)
     }
     
+    const materialsSection = await loadUnitMaterialsSection(env.DB, curriculumMaterialKey(curriculum))
     // AIプロンプト：追加問題のみ生成
     const prompt = `あなたは小学校の教師です。以下の単元の追加問題を生成してください。
 
@@ -22784,6 +22798,7 @@ app.post('/api/curriculum/:curriculumId/generate-additional-problems', async (c)
 - 教科書会社: ${curriculum.textbook_company}
 - 単元名: ${curriculum.unit_name}
 - 単元目標: ${curriculum.unit_goal}
+${materialsSection}
 
 【3つのコース】
 ${courses.results.map((c: any, i: number) => `${i + 1}. ${c.course_name}: ${c.description}`).join('\n')}
@@ -24509,7 +24524,9 @@ app.post('/api/curriculum/:id/regenerate-check-test', async (c) => {
       return c.json({ error: 'カリキュラムが見つかりません' }, 404)
     }
     
-    const prompt = `${curriculum.grade}${curriculum.subject}「${curriculum.unit_name}」の基礎確認テスト6問を生成。各問は30字以上、answer必須。JSON出力:
+    const materialsSection = await loadUnitMaterialsSection(env.DB, curriculumMaterialKey(curriculum))
+    const prompt = `${curriculum.grade}${curriculum.subject}「${curriculum.unit_name}」の基礎確認テスト6問を生成。各問は30字以上、answer必須。${materialsSection}
+JSON出力:
 {"sample_problems":[{"problem_number":1,"problem_text":"問題文","answer":"答え"}]}`
 
     const result = await callGeminiAPI({
@@ -37105,14 +37122,12 @@ app.post('/api/cards/:cardId/edit-history', async (c) => {
 // Phase 14: ファイルアップロード機能（R2優先・Base64フォールバック）
 // =============================================================================
 
-// ==================== 教科書取り込み（単元ごと・教師・管理者のみ） ====================
+// ==================== 単元の資料の取り込み（教科書・資料集・テスト・その他。全教科・全単元共通、教師・管理者のみ） ====================
 // 原本は R2 の非公開キー（private/textbooks/）に保存する（/api/media/ からは配信しない）。
 // D1 には教師が確認した学習内容（整理済みテキスト）だけを保存する。保存期間は1年。
 const TEXTBOOK_MAX_BYTES = 10 * 1024 * 1024
 const TEXTBOOK_RETENTION_SQL = "datetime('now','+365 days')"
 const TEXTBOOK_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
-const TEXTBOOK_R2_PREFIX = 'private/textbooks/'
-const TEXTBOOK_NOTES_MAX_CHARS = 6000
 
 function textbookBytesToBase64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf)
@@ -37134,21 +37149,25 @@ async function purgeExpiredTextbookSources(env: any): Promise<void> {
   }
 }
 
-// 生成時に使う: 教師が確認済みの学習内容だけを単元キーで取り出す（失敗しても生成は止めない）
-async function loadConfirmedTextbookNotes(db: any, key: { grade: string, subject: string, textbook: string, unitName: string }): Promise<string> {
+// 生成時に使う: 教師が確認済みの資料（教科書・資料集・テスト・その他）だけを単元キーで取り出し、
+// プロンプト用の文章にする（失敗しても生成は止めない）。導入問題など、テストの観点が不要な生成では includeTest: false
+async function loadUnitMaterialsSection(db: any, key: { grade: any, subject: any, textbook: any, unitName: any }, opts: { includeTest?: boolean } = {}): Promise<string> {
   try {
     const rows = await db.prepare(
-      `SELECT extracted_text FROM textbook_sources
+      `SELECT r2_key, page_label, extracted_text FROM textbook_sources
        WHERE status = 'confirmed' AND grade = ? AND subject = ? AND textbook_company = ? AND unit_name = ?
          AND expires_at > datetime('now')
        ORDER BY id`
-    ).bind(key.grade, key.subject, key.textbook || '', key.unitName).all()
-    const text = ((rows.results || []) as any[]).map(r => r.extracted_text || '').filter(Boolean).join('\n\n')
-    return text.slice(0, TEXTBOOK_NOTES_MAX_CHARS)
+    ).bind(String(key.grade || '').trim(), String(key.subject || '').trim(), String(key.textbook || '').trim(), String(key.unitName || '').trim()).all()
+    return buildMaterialsSection((rows.results || []) as any[], opts)
   } catch (e) {
-    console.error('教科書学習内容の取得に失敗（生成は続行）:', e)
+    console.error('単元の資料の取得に失敗（生成は続行）:', e)
     return ''
   }
+}
+
+function curriculumMaterialKey(curriculum: any) {
+  return { grade: curriculum.grade, subject: curriculum.subject, textbook: curriculum.textbook_company, unitName: curriculum.unit_name }
 }
 
 async function callTextbookGemini(apiKey: string, mime: string, b64: string, prompt: string): Promise<string> {
@@ -37192,12 +37211,13 @@ app.get('/api/textbook-sources', authMiddleware, requireRole('teacher', 'admin')
   try {
     await purgeExpiredTextbookSources(env)
     const rows = await env.DB.prepare(
-      `SELECT id, file_name, page_label, file_size, extracted_text, status, error_message, created_at, confirmed_at, expires_at
+      `SELECT id, r2_key, file_name, page_label, file_size, extracted_text, status, error_message, created_at, confirmed_at, expires_at
        FROM textbook_sources
        WHERE grade = ? AND subject = ? AND textbook_company = ? AND unit_name = ?
        ORDER BY id DESC`
     ).bind(grade, subject, textbook, unitName).all()
-    return c.json({ success: true, sources: rows.results || [] })
+    const sources = ((rows.results || []) as any[]).map(({ r2_key, ...r }) => ({ ...r, kind: materialKindFromKey(r2_key) }))
+    return c.json({ success: true, sources })
   } catch (error: any) {
     console.error('教科書一覧エラー:', error)
     return c.json({ success: false, error: 'Database error', details: error.message }, 500)
@@ -37217,9 +37237,11 @@ app.post('/api/textbook-sources/upload', authMiddleware, requireRole('teacher', 
     const textbook = String(form.get('textbook') || '').trim()
     const unitName = String(form.get('unitName') || '').trim()
     const pageLabel = String(form.get('pageLabel') || '').trim().slice(0, 100)
+    const kind = String(form.get('kind') || 'textbook').trim()
 
     if (!file) return c.json({ success: false, error: 'ファイルが選択されていません' }, 400)
     if (!grade || !subject || !unitName) return c.json({ success: false, error: '学年・教科・単元名を先に選択してください' }, 400)
+    if (!isMaterialKind(kind)) return c.json({ success: false, error: '資料の種類が正しくありません' }, 400)
     if (!TEXTBOOK_TYPES.includes(file.type)) {
       return c.json({ success: false, error: 'PDF・JPEG・PNG・WebPに対応しています。' }, 400)
     }
@@ -37230,7 +37252,7 @@ app.post('/api/textbook-sources/upload', authMiddleware, requireRole('teacher', 
     await purgeExpiredTextbookSources(env)
 
     const ext = file.type === 'application/pdf' ? 'pdf' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
-    const r2Key = `${TEXTBOOK_R2_PREFIX}${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`
+    const r2Key = `${MATERIAL_R2_PREFIX}${kind}/${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`
     await env.MEDIA_BUCKET.put(r2Key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type } })
 
     const ins = await env.DB.prepare(
@@ -37263,14 +37285,7 @@ app.post('/api/textbook-sources/:id/extract', authMiddleware, requireRole('teach
     if (!obj) return c.json({ success: false, error: '原本ファイルが見つかりません。削除して再アップロードしてください。' }, 404)
     const b64 = textbookBytesToBase64(await obj.arrayBuffer())
 
-    const prompt = `あなたは小学校の教師の授業準備を助けるアシスタントです。添付は「${row.textbook_company || '教科書'}」の${row.grade}・${row.subject}「${row.unit_name}」の教科書ページです${row.page_label ? `（対象: ${row.page_label}）` : ''}。
-次の見出しで、この単元の学習内容を教師向けに整理してください。
-1. 学習の流れ（見出し・小単元の順）
-2. 用語と定義、公式・決まり（教科書の記述どおりに正確に）
-3. 例題の型と解き方の手順（数値・条件は教科書どおり）
-4. 図・表・グラフの内容（文章で説明）
-5. つまずきやすい点
-注意: 教科書の文章を長く引用せず、要点を整理した言葉で書くこと。添付にない内容は書かないこと。`
+    const prompt = buildMaterialExtractPrompt(materialKindFromKey(row.r2_key), row)
 
     const text = await callTextbookGemini(apiKey, row.mime_type || 'application/pdf', b64, prompt)
     if (!text) {
@@ -45505,6 +45520,7 @@ app.post('/api/teacher/generate-personalized-course', async (c) => {
       ? '解法例あり。例題（example_problem・example_solution・example_answer・example_image_description）は必ず作成する。本問題と同じ具体的トピックで、答えは本問題と異なる値にする。'
       : '解法例なし。example_problem・example_solution・example_answer・example_image_description は null にする（空文字にしない）。'
 
+    const materialsSection = await loadUnitMaterialsSection(env.DB, curriculumMaterialKey(curriculum))
     // 9. ★ v4統合プロンプト構築（12理論の制御指示を含む）
     const prompt = `
 あなたは12の教育理論を統合したAI教育システムです。
@@ -45515,7 +45531,7 @@ v4統合制御エンジンの分析結果に**厳密に従って**、この児�
 - 単元: ${curriculum.unit_name}
 - 学年: ${curriculum.grade}
 - 単元目標: ${curriculum.unit_goal || '未設定'}
-
+${materialsSection}
 【教科別ルール】
 ${SUBJECT_RULES[curriculum.subject] || SUBJECT_RULES['default']}
 
