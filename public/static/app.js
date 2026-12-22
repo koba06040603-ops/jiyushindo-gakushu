@@ -13946,6 +13946,38 @@ function renderAreaVisual(container, card) {
 }
 
 // ========== 視覚ウィジェット自動挿入 ==========
+// NB2 テンプレート結果の描画（AI の HTML は使わず、固定テンプレートで描く）
+// 作り直し・修正指示は教師・管理者のみ。生徒画面には学習環境の操作を出さない。
+function renderNb2Result(cardId, data, opts) {
+  const area = document.getElementById('nb2-visual-' + cardId)
+  const toolbar = document.getElementById('nb2-visual-toolbar-' + cardId)
+  if (!area) return
+  const canEdit = !!(opts && opts.canEdit)
+  if (data && data.success && data.spec && typeof window.renderNb2Template === 'function') {
+    area.style.cssText = 'padding:0;border:none;background:none;text-align:left;'
+    area.innerHTML = ''
+    const host = document.createElement('div')
+    area.appendChild(host)
+    window.renderNb2Template(host, data.spec)
+    if (data.leak_checked === false) console.warn('[NB2] 答え混入の検査なし（答えが未設定）cardId=', cardId)
+  } else {
+    area.style.cssText = ''
+    const detail = (data && data.details && data.details.length)
+      ? String(data.details[0]).replace(/[<>&"]/g, '').slice(0, 120) : ''
+    area.innerHTML = `<div style="padding:14px;text-align:center;background:#FEF2F2;border-radius:12px;border:1px solid #FECACA;">
+      <p style="font-size:0.9rem;color:#B91C1C;font-weight:bold;">教材を作れませんでした</p>
+      ${canEdit && detail ? `<p style="font-size:0.75rem;color:#9CA3AF;margin-top:4px;">${detail}</p>` : ''}
+    </div>`
+  }
+  if (toolbar) {
+    const regen = canEdit ? `<button onclick="regenerateVisualWidget('${cardId}')" style="background:linear-gradient(135deg,#7C3AED,#EC4899);color:white;border:none;padding:7px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.78rem;"><i class="fas fa-sync-alt" style="margin-right:4px;"></i>教材を作り直す</button>` : ''
+    const edit = canEdit ? `<button onclick="editVisualWidget('${cardId}')" style="background:#F59E0B;color:white;border:none;padding:7px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.78rem;"><i class="fas fa-edit" style="margin-right:4px;"></i>修正指示</button>` : ''
+    toolbar.innerHTML = `${regen}${edit}
+      <button onclick="try{if(typeof window.speakNB2NarrationAI==='function'){window.speakNB2NarrationAI('${cardId}')}else if(typeof window.speakNB2Explanation==='function'){window.speakNB2Explanation('${cardId}')}else{alert('音声機能を読み込み中です')}}catch(e){alert('音声エラー:'+e.message)}" id="nb2-speak-btn-${cardId}" style="background:linear-gradient(135deg,#10B981,#059669);color:white;border:none;padding:7px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.78rem;"><i class="fas fa-volume-up" style="margin-right:4px;"></i>🔊 音声解説</button>
+      <button onclick="window.bookmarkNB2Image&&window.bookmarkNB2Image('${cardId}')" id="nb2-bookmark-btn-${cardId}" style="background:linear-gradient(135deg,#F59E0B,#D97706);color:white;border:none;padding:7px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.78rem;"><i class="fas fa-star" style="margin-right:4px;"></i>⭐ 保存</button>`
+  }
+}
+
 function initVisualWidgets(force) {
   const cardData = window.currentCardData
   const card = cardData?.card || cardData
@@ -14001,13 +14033,13 @@ function initVisualWidgets(force) {
   container.innerHTML = `
     <div style="background:linear-gradient(135deg,#F5F3FF,#FDF2F8);border:2px solid #C4B5FD;border-radius:16px;padding:12px;margin-bottom:8px;">
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;padding:4px 10px;background:linear-gradient(135deg,#7C3AED,#EC4899);border-radius:10px;">
-        <span style="color:white;font-size:0.75rem;font-weight:bold;flex:1;"><i class="fas fa-robot" style="margin-right:4px;"></i>NB2 インタラクティブ教材 <span style="font-size:0.55rem;opacity:0.8;margin-left:4px;background:rgba(255,255,255,0.2);padding:1px 5px;border-radius:4px;">F1視覚 F2空間知能 F3体験</span></span>
+        <span style="color:white;font-size:0.75rem;font-weight:bold;flex:1;"><i class="fas fa-robot" style="margin-right:4px;"></i>NB2 インタラクティブ教材 <span style="font-size:0.55rem;opacity:0.8;margin-left:4px;background:rgba(255,255,255,0.2);padding:1px 5px;border-radius:4px;">よそう→やってみる→きづく</span></span>
         <button onclick="toggleNB2Widget('${cardId}')" id="nb2-toggle-btn-${cardId}" style="color:white;background:rgba(255,255,255,0.2);border:none;padding:2px 8px;border-radius:6px;font-size:0.65rem;cursor:pointer;font-weight:bold;" title="表示/非表示"><i class="fas fa-eye-slash" style="margin-right:3px;"></i>非表示</button>
       </div>
       <div id="nb2-widget-body-${cardId}">
         <div id="nb2-visual-${cardId}" style="background:white;border:2px dashed #DDD6FE;border-radius:12px;padding:20px;text-align:center;">
           <div style="display:inline-block;width:40px;height:40px;border:3px solid #7C3AED;border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:10px;"></div>
-          <p style="font-size:1rem;font-weight:bold;color:#7C3AED;">&#x1F9E0; Nano Banana 3 が図解を設計中...</p>
+          <p style="font-size:1rem;font-weight:bold;color:#7C3AED;">&#x1F9E0; NB2 が教材の中身を設計中...</p>
           <p style="font-size:0.8rem;color:#9CA3AF;margin-top:4px;">問題に合った視覚教材を生成しています（10〜20秒）</p>
         </div>
         <div id="nb2-visual-toolbar-${cardId}" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px;"></div>
@@ -14028,307 +14060,24 @@ function initVisualWidgets(force) {
   const problemText = card.problem_text || card.problem_content || ''
   const cardTitle = card.card_title || ''
   
-  fetch('/api/ai/generate-tactile-widget', {
+  fetch('/api/ai/nb2-template', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       card_id: cardId,
       card_title: cardTitle,
       problem_text: problemText.substring(0, 800),
-      tactile_activity: '問題内容を理解するためのヒントとなる図解・ダイアグラムを生成してください。★答えそのものは表示せず、考え方のヒントを視覚的に示すこと★ 問題の数値・図形・関係性を反映した視覚教材が必要です。',
       subject: card.subject || '',
       grade: card.grade_level || '',
       unit_name: card.unit_name || '',
-      forbidden_answer: (card.answer || card.correct_answer || card.example_solution || '').substring(0, 100)
+      forbidden_answer: (card.correct_answer || card.answer || '').substring(0, 300)
     })
   })
   .then(r => r.json())
-  .then(data => {
-    const area = document.getElementById('nb2-visual-' + cardId)
-    const toolbar = document.getElementById('nb2-visual-toolbar-' + cardId)
-    if (!area) return
-    
-    if (data.success && data.widget_html) {
-      // NB2 AI出力からシステムUI風の不正ボタンを除去
-      const safeHtml = (data.widget_html || '')
-        .replace(/<(a|button|span)[^>]*>[^<]*(問題の図|編集|差し替え|削除)[^<]*<\/(a|button|span)>/gi, '')
-        .replace(/<(div|p|span)[^>]*>[\s\S]*?(問題の図|編集)[\s\S]*?(差し替え|削除)[\s\S]*?<\/(div|p|span)>/gi, '')
-        .replace(/<[^>]*onclick[^>]*(問題の図|編集|差し替え|削除|replace|delete|edit|remove)[^>]*>[^<]*<\/[^>]*>/gi, '')
-      area.innerHTML = `
-        <div style="background:white;border-radius:16px;border:2px solid #C4B5FD;overflow:hidden;box-shadow:0 2px 12px rgba(124,58,237,0.1);">
-          <div style="background:linear-gradient(135deg,#7C3AED,#EC4899);padding:8px 16px;display:flex;align-items:center;justify-content:space-between;">
-            <span style="color:white;font-size:0.8rem;font-weight:bold;"><i class="fas fa-robot" style="margin-right:5px;"></i>🤖 NB2 が自動設計した教材</span>
-            <span style="color:rgba(255,255,255,0.8);font-size:0.7rem;">${((data.generation_time_ms||0)/1000).toFixed(1)}秒</span>
-          </div>
-          <div style="padding:14px;" id="nb2-visual-content-${cardId}">${safeHtml}</div>
-        </div>
-      `
-      // ★ innerHTML で挿入された <script> を実行（サーバ側で全削除されているはずだが念のため）
-      try {
-        const bodyEl = document.getElementById('nb2-visual-content-' + cardId)
-        if (bodyEl) {
-          const scripts = bodyEl.querySelectorAll('script')
-          console.warn('[NB2] script実行:', scripts.length, '個')
-          scripts.forEach(oldScript => {
-            const newScript = document.createElement('script')
-            if (oldScript.src) newScript.src = oldScript.src
-            else newScript.textContent = oldScript.textContent
-            oldScript.parentNode.replaceChild(newScript, oldScript)
-          })
-        }
-      } catch (e) { console.warn('NB2 script実行:', e) }
-      // ★★★ 万能ドラッグスクリプトをクライアント側で直接適用（innerHTML+scriptタグに依存しない）★★★
-      const applyUniversalDrag = (targetCardId) => {
-        try {
-          const container = document.getElementById('nb2-visual-content-' + targetCardId)
-          if (!container) { console.warn('[UD] container見つからず cardId=', targetCardId); return }
-          // セレクタ — 大幅拡張版
-          const SELECTORS = [
-            '[draggable="true"]', '[data-draggable="true"]',
-            '[class*="drag"]', '[class*="card"]',
-            '[class*="daimyo"]', '[class*="piece"]', '[class*="token"]',
-            '[class*="chip"]', '[class*="tile"]', '[class*="item"]',
-            '[data-drag]', '[data-name]', '[data-id]'
-          ]
-          const set = new Set()
-          SELECTORS.forEach(sel => {
-            try { container.querySelectorAll(sel).forEach(el => set.add(el)) } catch(_){}
-          })
-          // cursor:grab/move/pointer のついた要素も追加（buttonとa以外）
-          try {
-            container.querySelectorAll('*').forEach(el => {
-              if (el.tagName === 'BUTTON' || el.tagName === 'A' || el.tagName === 'SVG') return
-              try {
-                const cs = getComputedStyle(el)
-                if (cs.cursor === 'grab' || cs.cursor === 'move') set.add(el)
-              } catch(_){}
-            })
-          } catch(_){}
-          // 除外: drop-zone系 + コンテナ系 + 大きすぎる要素（widget全体など）
-          const containerRect = container.getBoundingClientRect()
-          const targets = Array.from(set).filter(el => {
-            const cls = (el.className && typeof el.className === 'string') ? el.className : ''
-            // ドロップゾーン or 明らかにコンテナの要素は除外
-            if (/drop-zone|^zone$|-zone|container|wrapper|panel|board|map-area|^area$/i.test(cls)) {
-              if (!el.dataset.name && !el.dataset.drag) return false
-            }
-            // コンテナ自体は除外
-            if (el === container) return false
-            // 子要素を多数含む要素（コンテナ系）は除外: 子のtagがdiv/section/articleで5個以上ある場合
-            try {
-              const childCount = el.children.length
-              if (childCount >= 5) return false
-            } catch(_){}
-            // サイズチェック: コンテナの50%以上を占める要素は親コンテナと判定
-            try {
-              const r = el.getBoundingClientRect()
-              if (r.width > containerRect.width * 0.5 || r.height > containerRect.height * 0.5) return false
-            } catch(_){}
-            return true
-          })
-          console.warn('[UD] 対象数=', targets.length, '/', set.size, 'cardId=', targetCardId,
-            '/ 例:', targets.slice(0, 3).map(t => (t.dataset.name || t.textContent.slice(0, 10) || t.className)).join(','))
-          targets.forEach(el => {
-            if (el.dataset.udBound === '1') return
-            el.dataset.udBound = '1'
-            // HTML5 D&D無効化
-            try {
-              if (el.getAttribute('draggable') === 'true') el.setAttribute('draggable', 'false')
-            } catch(_){}
-            // スタイル強制
-            el.style.touchAction = 'none'
-            el.style.userSelect = 'none'
-            el.style.webkitUserSelect = 'none'
-            el.style.pointerEvents = 'auto'
-            if (!el.style.cursor) el.style.cursor = 'grab'
-            // pointerdown
-            el.addEventListener('pointerdown', function(e) {
-              if (el.classList && (el.classList.contains('drop-zone') || el.classList.contains('zone'))) return
-              e.preventDefault()
-              e.stopPropagation()
-              try { el.setPointerCapture(e.pointerId) } catch(_){}
-              const startX = e.clientX, startY = e.clientY
-              const prevTransform = el.style.transform || ''
-              const tm = prevTransform.match(/translate\\(\\s*(-?[0-9.]+)px\\s*,\\s*(-?[0-9.]+)px\\s*\\)/)
-              const startTx = tm ? parseFloat(tm[1]) : 0
-              const startTy = tm ? parseFloat(tm[2]) : 0
-              const otherTransform = prevTransform.replace(/translate\\([^)]*\\)/g, '').trim()
-              const prevZ = el.style.zIndex
-              el.style.cursor = 'grabbing'
-              el.style.zIndex = '9999'
-              el.style.transition = 'none'
-              function onMove(ev) {
-                const dx = ev.clientX - startX
-                const dy = ev.clientY - startY
-                el.style.transform = 'translate(' + (startTx + dx) + 'px, ' + (startTy + dy) + 'px) ' + otherTransform
-              }
-              function onUp(ev) {
-                el.removeEventListener('pointermove', onMove)
-                el.removeEventListener('pointerup', onUp)
-                el.removeEventListener('pointercancel', onUp)
-                try { el.releasePointerCapture(e.pointerId) } catch(_){}
-                el.style.cursor = 'grab'
-                el.style.zIndex = prevZ || ''
-                // ドロップ判定
-                const r = el.getBoundingClientRect()
-                const cx = r.left + r.width / 2
-                const cy = r.top + r.height / 2
-                const zones = container.querySelectorAll('.drop-zone, .zone, [data-zone]')
-                let hit = null
-                zones.forEach(z => {
-                  const zr = z.getBoundingClientRect()
-                  if (cx >= zr.left && cx <= zr.right && cy >= zr.top && cy <= zr.bottom) hit = z
-                })
-                if (hit) {
-                  try { hit.style.background = '#FFF8DC' } catch(_){}
-                  try { el.dataset.placedZone = hit.dataset.zone || hit.id || '' } catch(_){}
-                  try {
-                    const msg = container.querySelector('#msgArea, .msg-area, [data-msg]')
-                    if (msg) {
-                      const name = el.dataset.name || el.textContent.trim()
-                      const zoneName = hit.dataset.zone || hit.textContent.trim().split(/\\s/)[0]
-                      msg.textContent = name + 'を' + zoneName + 'に置きました'
-                    }
-                  } catch(_){}
-                }
-              }
-              el.addEventListener('pointermove', onMove)
-              el.addEventListener('pointerup', onUp)
-              el.addEventListener('pointercancel', onUp)
-            })
-          })
-        } catch(err) {
-          console.error('[UD] applyUniversalDrag error:', err)
-        }
-      }
-      // 複数回適用してDOM確定タイミングを確実に捕捉
-      setTimeout(() => applyUniversalDrag(cardId), 50)
-      setTimeout(() => applyUniversalDrag(cardId), 300)
-      setTimeout(() => applyUniversalDrag(cardId), 1000)
-      setTimeout(() => applyUniversalDrag(cardId), 2500)
-      // ★ MutationObserver で動的追加に対応
-      try {
-        const containerForObs = document.getElementById('nb2-visual-content-' + cardId)
-        if (containerForObs) {
-          let obsDebounce = null
-          const obs = new MutationObserver(() => {
-            if (obsDebounce) clearTimeout(obsDebounce)
-            obsDebounce = setTimeout(() => applyUniversalDrag(cardId), 200)
-          })
-          obs.observe(containerForObs, { childList: true, subtree: true })
-          // 30秒後にObserver停止（過剰監視防止）
-          setTimeout(() => { try { obs.disconnect() } catch(_){} }, 30000)
-        }
-      } catch(e) { console.warn('[UD] MutationObserver error:', e) }
-      // ★ DOMクリーンアップ（問題の図・編集・差し替え・削除ボタンを除去）
-      // nb2-visual-content だけでなく、nb2-visual 全体を対象にする
-      function cleanNB2(cid) {
-        try {
-          // 1. ウィジェット内部を掃除
-          const body = document.getElementById('nb2-visual-content-' + cid)
-          if (body) {
-            body.querySelectorAll('button, a, span, div, p').forEach(el => {
-              const t = (el.textContent || '').trim()
-              if (/(問題の図|編集|差し替え|削除|再生成)/.test(t) && t.length < 50 && !el.closest('[id^="nb2-visual-toolbar"]')) el.remove()
-            })
-            // ★ NB2生成HTMLの最外側div等のmax-widthを100%に強制拡大
-            body.querySelectorAll('div').forEach(div => {
-              if (div.style.maxWidth && div.style.maxWidth !== '100%') {
-                div.style.maxWidth = '100%'
-              }
-            })
-            // ★ NB2生成HTML内の全画像を大きく表示 + クリック拡大対応
-            body.querySelectorAll('img').forEach(img => {
-              img.style.width = '100%'
-              img.style.maxWidth = '100%'
-              img.style.maxHeight = 'none'
-              img.style.height = 'auto'
-              img.style.borderRadius = '16px'
-              img.style.border = '3px solid #DDD6FE'
-              img.style.boxShadow = '0 6px 24px rgba(124,58,237,0.2)'
-              img.style.cursor = 'pointer'
-              img.style.display = 'block'
-              img.style.margin = '8px auto'
-              img.style.transition = 'transform 0.2s'
-              if (!img.onclick) {
-                img.onclick = function() { window._expandSongImage && window._expandSongImage(this.src) }
-                img.onmouseover = function() { this.style.transform = 'scale(1.02)' }
-                img.onmouseout = function() { this.style.transform = 'scale(1)' }
-              }
-            })
-            // ★ SVGも画面幅いっぱいに拡大
-            body.querySelectorAll('svg').forEach(svg => {
-              svg.style.width = '100%'
-              svg.style.maxWidth = '100%'
-              svg.style.height = 'auto'
-            })
-          }
-          // 2. ウィジェット全体（イラスト含む）を掃除
-          const area = document.getElementById('nb2-visual-' + cid)
-          if (area) {
-            area.querySelectorAll('button, a, span, div, p').forEach(el => {
-              const t = (el.textContent || '').trim()
-              // ツールバー内のボタンは除外
-              if (el.closest('[id^="nb2-visual-toolbar"]')) return
-              // NB2ヘッダーは除外
-              if (el.closest('[style*="linear-gradient(135deg,#7C3AED"]')) return
-              if (/(問題の図|✏\s*編集|差し替え|🗑\s*削除)/.test(t) && t.length < 30) el.remove()
-            })
-          }
-        } catch(e) {}
-      }
-      cleanNB2(cardId)
-      setTimeout(() => cleanNB2(cardId), 300)
-      setTimeout(() => cleanNB2(cardId), 1000)
-      setTimeout(() => cleanNB2(cardId), 3000)
-      // MutationObserver: nb2-visual 全体を監視（イラスト追加後も動的ボタンを除去）
-      try {
-        const areaForObs = document.getElementById('nb2-visual-' + cardId)
-        if (areaForObs) {
-          const obs = new MutationObserver(() => cleanNB2(cardId))
-          obs.observe(areaForObs, { childList: true, subtree: true })
-          setTimeout(() => obs.disconnect(), 15000)
-        }
-      } catch(e) {}
-      if (data.illustration_url) {
-        // insertAdjacentHTML で既存DOMを壊さずにイラストを追加
-        area.insertAdjacentHTML('beforeend', `<div style="margin-top:10px;text-align:center;">
-          <img src="${data.illustration_url}" alt="NB2図解" onclick="window._expandSongImage && window._expandSongImage(this.src)" style="width:100%;max-width:600px;border-radius:16px;border:3px solid #DDD6FE;box-shadow:0 6px 24px rgba(124,58,237,0.2);cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" />
-          <p style="font-size:0.65rem;color:#9CA3AF;margin-top:6px;">クリックで拡大</p>
-        </div>`)
-        // イラスト追加後にクリーンアップ
-        setTimeout(() => cleanNB2(cardId), 100)
-      }
-    } else if (data.success && data.illustration_url) {
-      area.innerHTML = `<div style="text-align:center;padding:14px;">
-        <img src="${data.illustration_url}" alt="NB2図解" onclick="window._expandSongImage && window._expandSongImage(this.src)" style="width:100%;max-width:600px;border-radius:16px;border:3px solid #DDD6FE;box-shadow:0 6px 24px rgba(124,58,237,0.2);cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" />
-        <p style="font-size:0.65rem;color:#9CA3AF;margin-top:4px;">クリックで拡大</p>
-        <p style="font-size:0.7rem;color:#9CA3AF;margin-top:6px;">Nano Banana 3（${((data.generation_time_ms||0)/1000).toFixed(1)}秒）</p>
-      </div>`
-    } else {
-      area.innerHTML = `<div style="padding:14px;text-align:center;background:#FEF3C7;border-radius:14px;border:1px solid #FDE68A;">
-        <p style="font-size:0.85rem;color:#92400E;">⚠️ 図解生成に失敗しました</p>
-      </div>`
-    }
-    
-    // ツールバー: 再生成・修正・聴覚（学習ソング）
-    if (toolbar) {
-      toolbar.innerHTML = `
-        <button onclick="regenerateVisualWidget('${cardId}')" style="background:linear-gradient(135deg,#7C3AED,#EC4899);color:white;border:none;padding:7px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.78rem;box-shadow:0 2px 6px rgba(124,58,237,0.3);"><i class="fas fa-sync-alt" style="margin-right:4px;"></i>NB2を再生成</button>
-        <button onclick="editVisualWidget('${cardId}')" style="background:#F59E0B;color:white;border:none;padding:7px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.78rem;box-shadow:0 2px 6px rgba(245,158,11,0.3);"><i class="fas fa-edit" style="margin-right:4px;"></i>NB2を修正指示</button>
-        <button onclick="try{if(typeof window.speakNB2NarrationAI==='function'){window.speakNB2NarrationAI('${cardId}')}else if(typeof window.speakNB2Explanation==='function'){window.speakNB2Explanation('${cardId}')}else{alert('音声機能を読み込み中です')}}catch(e){alert('音声エラー:'+e.message)}" id="nb2-speak-btn-${cardId}" style="background:linear-gradient(135deg,#10B981,#059669);color:white;border:none;padding:7px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.78rem;box-shadow:0 2px 6px rgba(16,185,129,0.3);"><i class="fas fa-volume-up" style="margin-right:4px;"></i>🔊 音声解説</button>
-        <button onclick="window.bookmarkNB2Image&&window.bookmarkNB2Image('${cardId}')" id="nb2-bookmark-btn-${cardId}" style="background:linear-gradient(135deg,#F59E0B,#D97706);color:white;border:none;padding:7px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.78rem;box-shadow:0 2px 6px rgba(245,158,11,0.3);"><i class="fas fa-star" style="margin-right:4px;"></i>⭐ 保存</button>
-      `
-    }
-  })
+  .then(data => { renderNb2Result(cardId, data, { canEdit: canEditEnvironmentItems() }) })
   .catch(err => {
     const area = document.getElementById('nb2-visual-' + cardId)
-    if (area) {
-      area.innerHTML = `<div style="padding:14px;text-align:center;background:#FEF2F2;border-radius:14px;border:1px solid #FECACA;">
-        <p style="font-size:0.85rem;color:#DC2626;">通信エラー: ${err.message || ''}</p>
-        <button onclick="regenerateVisualWidget('${cardId}')" style="margin-top:8px;background:#7C3AED;color:white;border:none;padding:8px 16px;border-radius:10px;font-weight:bold;font-size:0.8rem;cursor:pointer;">🔄 再試行</button>
-      </div>`
-    }
+    if (area) area.innerHTML = `<div style="padding:12px;text-align:center;color:#DC2626;">通信エラー: ${err.message}</div>`
   })
   
   // ★ 作図問題なら回答ウィジェットも差し替え
@@ -14444,74 +14193,24 @@ window.editVisualWidget = function(cardId) {
     </div>`
   }
   
-  fetch('/api/ai/generate-tactile-widget', {
+  fetch('/api/ai/nb2-template', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       card_id: cardId,
       card_title: card.card_title || '',
       problem_text: (card.problem_text || card.problem_content || '').substring(0, 800),
-      tactile_activity: '問題内容を理解するためのヒントとなる図解・ダイアグラムを生成してください。★答えそのものは表示せず、考え方のヒントを視覚的に示すこと★',
       subject: card.subject || '',
       grade: card.grade_level || '',
       unit_name: card.unit_name || '',
       edit_instruction: instruction,
-      forbidden_answer: (card.answer || card.correct_answer || card.example_solution || '').substring(0, 100)
+      forbidden_answer: (card.correct_answer || card.answer || '').substring(0, 300)
     })
   })
   .then(r => r.json())
-  .then(data => {
-    if (!area) return
-    if (data.success && data.widget_html) {
-      const safeHtml2 = (data.widget_html || '')
-        .replace(/<(a|button|span)[^>]*>[^<]*(問題の図|編集|差し替え|削除)[^<]*<\/(a|button|span)>/gi, '')
-        .replace(/<[^>]*onclick[^>]*(問題の図|編集|差し替え|削除|replace|delete|edit|remove)[^>]*>[^<]*<\/[^>]*>/gi, '')
-      area.innerHTML = `<div style="background:white;border-radius:14px;border:2px solid #F59E0B;overflow:hidden;box-shadow:0 2px 8px rgba(245,158,11,0.15);">
-        <div style="background:linear-gradient(135deg,#F59E0B,#D97706);padding:6px 14px;display:flex;align-items:center;justify-content:space-between;">
-          <span style="color:white;font-size:0.75rem;font-weight:bold;"><i class="fas fa-edit" style="margin-right:4px;"></i>修正版 by NB2</span>
-          <span style="color:rgba(255,255,255,0.8);font-size:0.65rem;">${((data.generation_time_ms||0)/1000).toFixed(1)}秒</span>
-        </div>
-        <div style="padding:14px;">${safeHtml2}</div>
-      </div>`
-      if (data.illustration_url) {
-        area.innerHTML += `<div style="margin-top:8px;text-align:center;"><img src="${data.illustration_url}" onclick="window._expandSongImage && window._expandSongImage(this.src)" style="width:100%;max-width:600px;border-radius:16px;border:3px solid #FDE68A;box-shadow:0 6px 24px rgba(245,158,11,0.2);cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" /><p style="font-size:0.65rem;color:#9CA3AF;margin-top:6px;">クリックで拡大</p></div>`
-      }
-      // ★ DOMクリーンアップ（editVisualWidget後も不正ボタン除去）
-      function cleanNB2Edit(cid) {
-        try {
-          const body = document.getElementById('nb2-visual-' + cid)
-          if (!body) return
-          body.querySelectorAll('button, a, span, div, p').forEach(el => {
-            const t = (el.textContent || '').trim()
-            if (/(問題の図|編集|差し替え|削除)/.test(t) && t.length < 50) el.remove()
-          })
-          // ★ 修正版でも画像を大きく表示
-          body.querySelectorAll('img').forEach(img => {
-            img.style.width = '100%'
-            img.style.maxWidth = '600px'
-            img.style.maxHeight = 'none'
-            img.style.height = 'auto'
-            img.style.borderRadius = '16px'
-            img.style.border = '3px solid #DDD6FE'
-            img.style.boxShadow = '0 6px 24px rgba(124,58,237,0.2)'
-            img.style.cursor = 'pointer'
-            img.style.display = 'block'
-            img.style.margin = '8px auto'
-            if (!img.onclick) {
-              img.onclick = function() { window._expandSongImage && window._expandSongImage(this.src) }
-            }
-          })
-        } catch(e) {}
-      }
-      cleanNB2Edit(cardId)
-      setTimeout(() => cleanNB2Edit(cardId), 300)
-      setTimeout(() => cleanNB2Edit(cardId), 1000)
-      setTimeout(() => cleanNB2Edit(cardId), 3000)
-    } else {
-      area.innerHTML = `<div style="padding:12px;text-align:center;color:#DC2626;font-size:0.85rem;">修正失敗: ${data.error || ''}</div>`
-    }
-  })
+  .then(data => { renderNb2Result(cardId, data, { canEdit: canEditEnvironmentItems() }) })
   .catch(err => {
+    const area = document.getElementById('nb2-visual-' + cardId)
     if (area) area.innerHTML = `<div style="padding:12px;text-align:center;color:#DC2626;">通信エラー: ${err.message}</div>`
   })
 }

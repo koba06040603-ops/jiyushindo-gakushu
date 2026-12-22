@@ -63,6 +63,7 @@ import { AdaptiveLearningEngine } from './adaptive-learning'
 import { SchoolManagementSystem } from './school-management'
 import { AIContentGenerator } from './ai-content-generator'
 import { exampleLeaksAnswer, exampleOverlapsMain } from './answer-leak-guard'
+import { buildNb2Prompt, parseAndValidateNb2, NB2_TEMPLATE_TYPES, type Nb2TemplateType } from './nb2-templates'
 import { buildQualityRules, buildQualityChecklist, buildReviseCardsPrompt } from './quality-rules'
 import { isProportionUnit, buildProportionSection, checkProportionCoverage, checkProportionQuality } from './proportion-unit'
 import { renderCardsPrintPage, renderCardsBodyForPrint, renderCheckTestForPrint, renderOptionalForPrint, renderGuideForPrint, wrapPrintDocument, renderHintCardsPage, GUIDE_COURSE_BLURB } from './print-cards'
@@ -10573,6 +10574,7 @@ app.get('/test-buttons.html', async (c) => {
         })
     </script>
     
+    <script src="/static/nb2-template.js?v=${Date.now()}"></script>
     <script src="/static/ocr-handler.js"></script>
     <script src="/static/math-interactive.js?v=${Date.now()}"></script>
     <script src="/static/app.js?v=${Date.now()}"></script>
@@ -13183,22 +13185,6 @@ app.get('/guide/:curriculumId', async (c) => {
         html += '</div>';
       }
 
-      // --- 触覚ウィジェット ---
-      if (mac.tactile_widget && mac.tactile_widget.recommended) {
-        var tw = mac.tactile_widget;
-        html += '<div style="background:white;border:2px solid #FDE68A;border-radius:12px;padding:12px;margin-bottom:10px;">';
-        html += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;"><span style="font-size:1.2rem;">👆</span><strong style="color:#92400E;font-size:0.85rem;">さわってまなぼう</strong>';
-        if (tw.learning_theory) html += '<span style="font-size:0.55rem;color:#9CA3AF;margin-left:auto;">📚 ' + tw.learning_theory.substring(0, 25) + '</span>';
-        html += '</div>';
-        html += '<textarea id="mac-tactile-prompt-' + currentPage + '" rows="2" style="width:100%;border:1px solid #FDE68A;border-radius:8px;padding:6px 8px;font-size:0.78rem;resize:vertical;box-sizing:border-box;margin:4px 0;">' + (tw.description || '').replace(/</g, '&lt;') + '</textarea>';
-        html += '<div style="display:flex;gap:6px;margin-top:4px;">';
-        html += '<span style="font-size:0.7rem;color:#B45309;">' + (tw.activity_type || 'drag') + '</span>';
-        html += '<button onclick="generateTactileFromSuggestion(' + currentPage + ')" style="margin-left:auto;background:linear-gradient(135deg,#F59E0B,#D97706);color:white;border:none;padding:6px 14px;border-radius:8px;font-size:0.75rem;font-weight:bold;cursor:pointer;"><i class="fas fa-hand-pointer" style="margin-right:4px;"></i>ウィジェット生成</button>';
-        html += '</div>';
-        html += '<div id="mac-tactile-result-' + currentPage + '" style="margin-top:6px;"></div>';
-        html += '</div>';
-      }
-
       html += '</div></details>';
     } else if (SECTION_VISIBILITY.multiSense) {
       // multimedia_ai_contentがない場合のフォールバック：簡易生成パネル
@@ -14446,40 +14432,6 @@ app.get('/guide/:curriculumId', async (c) => {
       .catch(function() { setTimeout(poll, 5000); });
     }
     setTimeout(poll, 8000);
-  }
-
-  // --- 触覚ウィジェット生成 ---
-  function generateTactileFromSuggestion(page) {
-    var promptEl = document.getElementById('mac-tactile-prompt-' + page);
-    var resultArea = document.getElementById('mac-tactile-result-' + page);
-    if (!resultArea) return;
-    var c = ALL_CARDS[page] || {};
-    var description = promptEl ? promptEl.value.trim() : '';
-
-    resultArea.innerHTML = '<div style="text-align:center;padding:8px;"><i class="fas fa-spinner fa-spin" style="color:#F59E0B;"></i> <span style="font-size:0.75rem;color:#B45309;">ウィジェット生成中...</span></div>';
-
-    fetch('/api/ai/generate-tactile-widget', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        card_id: 'mac-' + page,
-        card_title: c.card_title || '',
-        problem_text: c.problem_text || '',
-        subject: CURRICULUM.subject || '',
-        grade: CURRICULUM.grade || '',
-        tactile_description: description,
-        custom_prompt: description
-      })
-    })
-    .then(function(r) { return r.json(); })
-    .then(function(data) {
-      if (data.success && data.widget_html) {
-        resultArea.innerHTML = '<div style="border:2px solid #FDE68A;border-radius:10px;overflow:hidden;margin-top:4px;background:white;padding:8px;">' + data.widget_html + '</div><button onclick="generateTactileFromSuggestion(' + page + ')" style="font-size:0.7rem;color:#B45309;background:none;border:1px solid #FDE68A;padding:3px 10px;border-radius:6px;cursor:pointer;margin-top:4px;">🔄 再生成</button>';
-      } else {
-        resultArea.innerHTML = '<p style="font-size:0.75rem;color:#DC2626;">生成失敗 <button onclick="generateTactileFromSuggestion(' + page + ')" style="color:#B45309;background:none;border:none;cursor:pointer;text-decoration:underline;">再試行</button></p>';
-      }
-    })
-    .catch(function(e) { resultArea.innerHTML = '<p style="font-size:0.75rem;color:#DC2626;">通信エラー</p>'; });
   }
 
   // AI図解生成（Gemini 3.1 画像でヒントを視覚化）
@@ -15981,257 +15933,59 @@ app.get('/guide/:curriculumId', async (c) => {
   })();
 
   // === さわってまなぼうウィジェット ===
-  function initGuideWidget(page, tactileText, card, allowGenerate) {
-    var containerId = 'tactile-guide-' + page;
-    var container = document.getElementById(containerId);
-    if (!container) return;
-    
-    // 保存済みの「やってみよう」画像は常に表示する（印刷と同じ画像）。
-    // 画像があるカードは自動で Gemini を呼ばず、利用者がボタンを押したときだけ NB2 教材を作る。
-    var savedTactileImg = (card && card.tactile_image_url) || '';
-    if (savedTactileImg && !allowGenerate) {
-      // 音声解説（押したときだけ読み上げ API を呼ぶ）と保存（DB 保存）は常時表示する
-      container.innerHTML = '<div style="text-align:center;"><img src="' + savedTactileImg + '" alt="やってみよう イラスト" style="max-width:100%;height:auto;border-radius:14px;border:2px solid #FDBA74;"></div>' +
-        '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px;">' +
-        '<button onclick="(window.speakNB2NarrationAI||window.speakNB2Explanation)(' + page + ')" id="nb2-speak-btn-' + page + '" style="background:linear-gradient(135deg,#10B981,#059669);color:white;border:none;padding:8px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.8rem;box-shadow:0 2px 6px rgba(16,185,129,0.3);"><i class="fas fa-volume-up" style="margin-right:4px;"></i>🔊 音声解説</button>' +
-        '<button onclick="window.bookmarkNB2Image&&window.bookmarkNB2Image(' + page + ')" id="nb2-bookmark-btn-' + page + '" style="background:linear-gradient(135deg,#F59E0B,#D97706);color:white;border:none;padding:8px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.8rem;box-shadow:0 2px 6px rgba(245,158,11,0.3);"><i class="fas fa-star" style="margin-right:4px;"></i>⭐ 保存</button>' +
-        '</div>' +
-        '<div style="text-align:center;margin-top:8px;"><button onclick="regenerateTactileWidget(' + page + ')" style="background:linear-gradient(135deg,#7C3AED,#EC4899);color:white;border:none;padding:8px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.8rem;box-shadow:0 2px 6px rgba(124,58,237,0.3);">🧠 操作できる教材を作る（PC版・押したときだけAIを呼びます）</button></div>';
+  function initGuideWidget(page, tactileText, card) {
+    var container = document.getElementById('tactile-guide-' + page);
+    if (!container || !card) return;
+    // 保存済みの「やってみよう」画像は、そのまま表示する（生徒は再生成できない）
+    var savedImg = card.tactile_image_url || '';
+    if (savedImg) {
+      container.innerHTML = '<div style="text-align:center;"><img src="' + savedImg + '" alt="やってみよう イラスト" style="max-width:100%;height:auto;border-radius:14px;border:2px solid #FDBA74;"></div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px;"><button onclick="(window.speakNB2NarrationAI||window.speakNB2Explanation)(' + page + ')" style="background:linear-gradient(135deg,#10B981,#059669);color:white;border:none;padding:8px 14px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.8rem;"><i class="fas fa-volume-up" style="margin-right:4px;"></i>音声で解説</button></div>';
       return;
     }
-    // === Nano Banana 3 動的ウィジェット生成 ===
-    // 問題内容に応じてNB2がインタラクティブHTML/SVGを動的に設計
     var mm = card._mm || {};
     var tactile = tactileText || mm.tactile_activity || '';
-    
-    // ローディング表示 + ツールバー（sticky廃止: 例題図解との混同防止）
-    container.innerHTML = 
-      '<div id="nb2-toolbar-' + page + '" style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;padding:8px 10px;margin-bottom:8px;background:linear-gradient(135deg,#EDE9FE,#FCE7F3);border-radius:12px;border:2px solid #C4B5FD;box-shadow:0 2px 8px rgba(124,58,237,0.15);">' +
-      '<span style="font-size:0.7rem;font-weight:bold;color:#7C3AED;margin-right:2px;">🛠️ NB2ウィジェットのツール▼</span>' +
-      '<button onclick="regenerateTactileWidget(' + page + ')" style="background:linear-gradient(135deg,#7C3AED,#EC4899);color:white;border:none;padding:6px 12px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.72rem;box-shadow:0 2px 6px rgba(124,58,237,0.3);"><i class="fas fa-sync-alt" style="margin-right:3px;"></i>NB2を再生成</button>' +
-      '<button onclick="editTactileWidget(' + page + ')" style="background:#F59E0B;color:white;border:none;padding:6px 12px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.72rem;box-shadow:0 2px 6px rgba(245,158,11,0.3);"><i class="fas fa-edit" style="margin-right:3px;"></i>NB2を修正指示</button>' +
-      '<button onclick="requestAIVideo(' + page + ')" id="ai-video-btn-' + page + '" style="background:linear-gradient(135deg,#7C3AED,#4F46E5);color:white;border:none;padding:6px 12px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.72rem;box-shadow:0 2px 6px rgba(124,58,237,0.3);"><i class="fas fa-video" style="margin-right:3px;"></i>🎬 AI動画</button>' +
-      '<button onclick="(window.speakNB2NarrationAI||window.speakNB2Explanation)(' + page + ')" id="nb2-speak-btn-' + page + '" style="background:linear-gradient(135deg,#10B981,#059669);color:white;border:none;padding:6px 12px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.72rem;box-shadow:0 2px 6px rgba(16,185,129,0.3);"><i class="fas fa-volume-up" style="margin-right:3px;"></i>🔊 音声解説</button>' +
-      '<button onclick="window.bookmarkNB2Image&&window.bookmarkNB2Image(' + page + ')" id="nb2-bookmark-btn-' + page + '" style="background:linear-gradient(135deg,#F59E0B,#D97706);color:white;border:none;padding:6px 12px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.72rem;box-shadow:0 2px 6px rgba(245,158,11,0.3);"><i class="fas fa-star" style="margin-right:3px;"></i>⭐ 保存</button>' +
-      '</div>' +
-      '<div id="nb2-widget-' + page + '">' +
-      '<div style="padding:16px;text-align:center;background:linear-gradient(135deg,#FDF2F8,#EEF2FF);border-radius:14px;border:2px dashed #DDD6FE;">' +
-      '<div style="display:inline-block;width:36px;height:36px;border:3px solid #EC4899;border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:8px;"></div>' +
-      '<p style="font-size:0.9rem;font-weight:bold;color:#7C3AED;">🧠 Nano Banana 3 がウィジェットを設計中...</p>' +
-      '<p style="font-size:0.75rem;color:#9CA3AF;margin-top:4px;">問題に最適なインタラクティブ教材を生成しています（10〜20秒）</p>' +
-      '</div></div>' +
-      '<div id="nb2-img-video-area-' + page + '"></div>';
-    
-    // NB2 API呼び出し
-    fetch('/api/ai/generate-tactile-widget', {
+    container.innerHTML = '';
+    var box = document.createElement('div');
+    box.style.cssText = 'padding:16px;text-align:center;background:linear-gradient(135deg,#FDF2F8,#EEF2FF);border-radius:14px;border:2px dashed #DDD6FE;';
+    var msg = document.createElement('p');
+    msg.style.cssText = 'font-size:0.9rem;font-weight:bold;color:#7C3AED;';
+    msg.textContent = 'さわってまなぼうを じゅんびしています…';
+    box.appendChild(msg);
+    container.appendChild(box);
+    // NB2 はテンプレート方式: AI は JSON データだけを返し、表示は固定コードが行う
+    fetch('/api/ai/nb2-template', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        card_id: card.card_id || card.id,
         card_title: card.card_title || '',
-        problem_text: (card.problem_text || '').substring(0, 600),
-        tactile_activity: tactile,
-        subject: CURRICULUM.subject || '',
-        grade: CURRICULUM.grade || '',
-        unit_name: CURRICULUM.unit_name || ''
-      })
-    })
-    .then(function(r) { return r.json(); })
-    .then(function(data) {
-      var widgetArea = document.getElementById('nb2-widget-' + page);
-      var toolbar = document.getElementById('nb2-toolbar-' + page);
-      if (!widgetArea) return;
-      
-      if (data.success && data.widget_html) {
-        // NB2生成ウィジェットHTMLを挿入
-        // NB2 AI出力からシステムUI風の不正なボタン・リンク・ツールバーを徹底除去
-        var safeWidgetHtml = (data.widget_html || '')
-          // onclickに編集系キーワードを含むボタン・要素を除去
-          .replace(/<[^>]*onclick[^>]*(問題の図|例題|編集|差し替え|削除|replace|delete|edit|remove|modify)[^>]*>[^<]*<\\/[^>]*>/gi, '')
-          // 「問題の図」「編集」「差し替え」「削除」を含むリンク・ボタン・スパンを除去（アイコン付きも対応）
-          .replace(/<(a|button|span)[^>]*>[^<]*(問題の図|編集|差し替え|削除)[^<]*<\\/(a|button|span)>/gi, '')
-          // ツールバー風の行（問題の図・編集・差し替え・削除が並ぶ）を丸ごと除去
-          .replace(/<(div|p|span)[^>]*>[\\s\\S]*?(問題の図|編集)[\\s\\S]*?(差し替え|削除)[\\s\\S]*?<\\/(div|p|span)>/gi, '')
-          // 隠しinputやdata属性で画像URLを保持する要素を除去
-          .replace(/<input[^>]*(image_url|img_src|edit_target)[^>]*\\/?>\\s*/gi, '');
-        
-        widgetArea.innerHTML = '<div id="nb2-content-' + page + '" style="background:white;border-radius:14px;border:2px solid #C4B5FD;overflow:hidden;box-shadow:0 2px 8px rgba(124,58,237,0.1);">' +
-          '<div style="background:linear-gradient(135deg,#7C3AED,#EC4899);padding:6px 14px;display:flex;align-items:center;justify-content:space-between;">' +
-          '<span style="color:white;font-size:0.75rem;font-weight:bold;"><i class="fas fa-robot" style="margin-right:4px;"></i>🤖 NB2 が自動設計した教材</span>' +
-          '<span style="color:rgba(255,255,255,0.8);font-size:0.65rem;">' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒</span>' +
-          '</div>' +
-          '<div style="padding:12px;" id="nb2-widget-body-' + page + '">' + safeWidgetHtml + '</div>' +
-          '</div>';
-        
-        // ★ innerHTML で挿入された <script> は実行されないため、
-        // script要素を取り出して再挿入することで実行させる
-        try {
-          var bodyEl = document.getElementById('nb2-widget-body-' + page);
-          if (bodyEl) {
-            var scripts = bodyEl.querySelectorAll('script');
-            for (var si = 0; si < scripts.length; si++) {
-              var oldScript = scripts[si];
-              var newScript = document.createElement('script');
-              if (oldScript.src) { newScript.src = oldScript.src; }
-              else { newScript.textContent = oldScript.textContent; }
-              oldScript.parentNode.replaceChild(newScript, oldScript);
-            }
-          }
-        } catch (scriptErr) { console.warn('NB2 script実行エラー:', scriptErr); }
-        
-        // ★ NB2スクリプト実行後のDOMクリーンアップ（即時 + 遅延の2段階）
-        // AI生成スクリプトが実行時にUI風ボタン（編集・差し替え・削除等）をDOMに追加する場合があるため除去
-        function cleanNB2Dom(pageNum) {
-          try {
-            var nb2Body = document.getElementById('nb2-widget-body-' + pageNum);
-            if (!nb2Body) return;
-            // 全てのボタン・リンク・スパンをチェック
-            var allEls = nb2Body.querySelectorAll('button, a, span, div, p');
-            for (var bi = 0; bi < allEls.length; bi++) {
-              var elText = (allEls[bi].textContent || '').trim();
-              var elOnclick = allEls[bi].getAttribute('onclick') || '';
-              // テキスト内に編集系キーワードを含む要素を除去（部分一致・アイコン付きも対応）
-              if (/(問題の図|編集|差し替え|削除)/i.test(elText) && elText.length < 50) {
-                // ただしNB2の教育コンテンツ内の説明文は除外（50文字以上は説明文とみなす）
-                allEls[bi].remove();
-              } else if (/(問題の図|example_image|problem_image|editImage|replaceImage|deleteImage)/i.test(elOnclick)) {
-                allEls[bi].remove();
-              }
-            }
-          } catch(e) { console.warn('NB2クリーンアップ:', e); }
-        }
-        // 即時クリーンアップ
-        cleanNB2Dom(page);
-        // スクリプト実行後の遅延クリーンアップ（300ms, 1s, 3s）
-        setTimeout(function() { cleanNB2Dom(page); }, 300);
-        setTimeout(function() { cleanNB2Dom(page); }, 1000);
-        setTimeout(function() { cleanNB2Dom(page); }, 3000);
-        // MutationObserverで動的追加も監視
-        try {
-          var nb2Body = document.getElementById('nb2-widget-body-' + page);
-          if (nb2Body) {
-            var nb2Observer = new MutationObserver(function() { cleanNB2Dom(page); });
-            nb2Observer.observe(nb2Body, { childList: true, subtree: true });
-            // 10秒後にObserver停止（パフォーマンス保護）
-            setTimeout(function() { nb2Observer.disconnect(); }, 10000);
-          }
-        } catch(obsErr) {}
-        
-        // イラスト画像がある場合
-        if (data.illustration_url) {
-          widgetArea.innerHTML += '<div style="margin-top:10px;text-align:center;">' +
-            '<img src="' + data.illustration_url + '" alt="NB2イラスト" onclick="window._expandSongImage&&window._expandSongImage(this.src)" style="width:100%;max-width:600px;height:auto;border-radius:16px;border:3px solid #DDD6FE;box-shadow:0 6px 24px rgba(124,58,237,0.2);cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform=&quot;scale(1.02)&quot;" onmouseout="this.style.transform=&quot;scale(1)&quot;" />' +
-            '<p style="font-size:0.65rem;color:#9CA3AF;margin-top:4px;">🎨 Nano Banana 3 生成イラスト</p></div>';
-        }
-      } else if (data.success && data.illustration_url) {
-        // HTMLなし、画像のみ
-        widgetArea.innerHTML = '<div style="text-align:center;padding:12px;">' +
-          '<p style="font-size:0.85rem;color:#6B7280;margin-bottom:8px;"><i class="fas fa-hand-pointer" style="margin-right:4px;"></i>' + (tactile || 'やってみよう') + '</p>' +
-          '<img src="' + data.illustration_url + '" alt="NB2教材" onclick="window._expandSongImage&&window._expandSongImage(this.src)" style="width:100%;max-width:600px;height:auto;border-radius:16px;border:3px solid #DDD6FE;box-shadow:0 6px 24px rgba(124,58,237,0.2);cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform=&quot;scale(1.02)&quot;" onmouseout="this.style.transform=&quot;scale(1)&quot;" />' +
-          '<p style="font-size:0.65rem;color:#9CA3AF;margin-top:4px;">Nano Banana 3（' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒）</p></div>';
-      } else {
-        // フォールバック: テキスト表示
-        widgetArea.innerHTML = '<div style="padding:14px;text-align:center;background:#FEF3C7;border-radius:12px;border:1px solid #FDE68A;">' +
-          '<p style="font-size:0.85rem;color:#92400E;"><i class="fas fa-hand-pointer" style="margin-right:4px;"></i>' + (tactile || 'やってみよう') + '</p>' +
-          '<p style="font-size:0.7rem;color:#B45309;margin-top:4px;">⚠️ ウィジェット自動生成に失敗しました</p></div>';
-      }
-      
-      // ツールバー: ウィジェット上部に再生成・編集・音声解説・AI動画ボタン
-      if (toolbar) {
-        toolbar.innerHTML = 
-          '<span style="font-size:0.7rem;font-weight:bold;color:#7C3AED;margin-right:2px;">🛠️ NB2ウィジェットのツール▼</span>' +
-          '<button onclick="regenerateTactileWidget(' + page + ')" style="background:linear-gradient(135deg,#7C3AED,#EC4899);color:white;border:none;padding:6px 12px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.72rem;box-shadow:0 2px 6px rgba(124,58,237,0.3);"><i class="fas fa-sync-alt" style="margin-right:3px;"></i>NB2を再生成</button>' +
-          '<button onclick="editTactileWidget(' + page + ')" style="background:#F59E0B;color:white;border:none;padding:6px 12px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.72rem;box-shadow:0 2px 6px rgba(245,158,11,0.3);"><i class="fas fa-edit" style="margin-right:3px;"></i>NB2を修正指示</button>' +
-          '<button onclick="speakNB2Explanation(' + page + ')" id="nb2-speak-btn-' + page + '" style="background:linear-gradient(135deg,#10B981,#059669);color:white;border:none;padding:6px 12px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.72rem;box-shadow:0 2px 6px rgba(16,185,129,0.3);"><i class="fas fa-volume-up" style="margin-right:3px;"></i>🔊 音声解説</button>' +
-          '<button onclick="requestAIVideo(' + page + ')" id="ai-video-btn-' + page + '" style="background:linear-gradient(135deg,#7C3AED,#4F46E5);color:white;border:none;padding:6px 12px;border-radius:10px;font-weight:bold;cursor:pointer;font-size:0.72rem;box-shadow:0 2px 6px rgba(124,58,237,0.3);"><i class="fas fa-video" style="margin-right:3px;"></i>🎬 AI動画</button>';
-      }
-      // 画像・動画結果エリアはウィジェットの下に分離配置（重なり防止）
-      var imgVideoArea = document.getElementById('nb2-img-video-area-' + page);
-      if (imgVideoArea) {
-        imgVideoArea.innerHTML = '<div id="ai-img-area-' + page + '" style="margin-top:6px;"></div>' +
-          '<div id="ai-video-area-' + page + '" style="margin-top:6px;"></div>';
-      }
-    })
-    .catch(function(err) {
-      var widgetArea = document.getElementById('nb2-widget-' + page);
-      if (widgetArea) {
-        widgetArea.innerHTML = '<div style="padding:14px;text-align:center;background:#FEF2F2;border-radius:12px;border:1px solid #FECACA;">' +
-          '<p style="font-size:0.85rem;color:#DC2626;">ウィジェット生成エラー: ' + (err.message||'通信エラー') + '</p>' +
-          '<p style="font-size:0.8rem;color:#6B7280;margin-top:6px;"><i class="fas fa-hand-pointer" style="margin-right:4px;"></i>' + (tactile || 'やってみよう') + '</p>' +
-          '<button onclick="regenerateTactileWidget(' + page + ')" style="margin-top:8px;background:#7C3AED;color:white;border:none;padding:8px 16px;border-radius:10px;font-weight:bold;font-size:0.8rem;cursor:pointer;">🔄 再試行</button></div>';
-      }
-      // エラー時にも画像・動画結果エリアを設定
-      var imgVideoArea = document.getElementById('nb2-img-video-area-' + page);
-      if (imgVideoArea) {
-        imgVideoArea.innerHTML = '<div id="ai-img-area-' + page + '" style="margin-top:6px;"></div>' +
-          '<div id="ai-video-area-' + page + '" style="margin-top:6px;"></div>';
-      }
-    });
-  }
-  
-  // === NB2 ウィジェット再生成 ===
-  function regenerateTactileWidget(page) {
-    var card = ALL_CARDS[page];
-    if (!card) return;
-    var mm = card._mm || {};
-    var tactile = mm.tactile_activity || '';
-    initGuideWidget(page, tactile, card, true);
-  }
-  
-  // === NB2 ウィジェット修正指示 ===
-  function editTactileWidget(page) {
-    var card = ALL_CARDS[page];
-    if (!card) return;
-    var instruction = prompt('修正内容を入力してください\\n例: 「もっと大きくして」「数を5個にして」「色を変えて」「ドラッグ操作を追加して」');
-    if (!instruction) return;
-    
-    var widgetArea = document.getElementById('nb2-widget-' + page);
-    if (widgetArea) {
-      widgetArea.innerHTML = '<div style="padding:16px;text-align:center;background:linear-gradient(135deg,#FDF2F8,#EEF2FF);border-radius:14px;border:2px dashed #DDD6FE;">' +
-        '<div style="display:inline-block;width:36px;height:36px;border:3px solid #F59E0B;border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite;margin-bottom:8px;"></div>' +
-        '<p style="font-size:0.9rem;font-weight:bold;color:#D97706;">✏️ 修正中: ' + instruction.substring(0, 30) + '...</p>' +
-        '</div>';
-    }
-    
-    var mm = card._mm || {};
-    fetch('/api/ai/generate-tactile-widget', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        card_id: card.card_id || card.id,
-        card_title: card.card_title || '',
-        problem_text: (card.problem_text || '').substring(0, 600),
-        tactile_activity: mm.tactile_activity || '',
+        problem_text: (card.problem_text || '').substring(0, 800),
         subject: CURRICULUM.subject || '',
         grade: CURRICULUM.grade || '',
         unit_name: CURRICULUM.unit_name || '',
-        edit_instruction: instruction
+        forbidden_answer: (card.correct_answer || card.answer || '').substring(0, 300)
       })
     })
     .then(function(r) { return r.json(); })
     .then(function(data) {
-      if (!widgetArea) return;
-      if (data.success && data.widget_html) {
-        var safeHtml = (data.widget_html || '')
-          .replace(/<[^>]*onclick[^>]*(問題の図|例題|編集|差し替え|削除|replace|delete|edit|remove|modify)[^>]*>[^<]*<\\/[^>]*>/gi, '')
-          .replace(/<a[^>]*(問題の図|例題|編集|差し替え|削除|edit|replace|delete)[^>]*>[^<]*<\\/a>/gi, '')
-          .replace(/<div[^>]*>\\s*(<(button|a)[^>]*(編集|削除|差し替え|edit|delete|replace)[^>]*>[^<]*<\\/(button|a)>\\s*)+<\\/div>/gi, '')
-          .replace(/<input[^>]*(image_url|img_src|edit_target)[^>]*\\/?>\\s*/gi, '');
-        widgetArea.innerHTML = '<div style="background:white;border-radius:14px;border:2px solid #F59E0B;overflow:hidden;box-shadow:0 2px 8px rgba(245,158,11,0.15);">' +
-          '<div style="background:linear-gradient(135deg,#F59E0B,#D97706);padding:6px 14px;display:flex;align-items:center;justify-content:space-between;">' +
-          '<span style="color:white;font-size:0.75rem;font-weight:bold;"><i class="fas fa-edit" style="margin-right:4px;"></i>修正版 by Nano Banana 3</span>' +
-          '<span style="color:rgba(255,255,255,0.8);font-size:0.65rem;">' + ((data.generation_time_ms||0)/1000).toFixed(1) + '秒</span>' +
-          '</div>' +
-          '<div style="padding:12px;">' + safeHtml + '</div></div>';
-        if (data.illustration_url) {
-          widgetArea.innerHTML += '<div style="margin-top:8px;text-align:center;"><img src="' + data.illustration_url + '" onclick="window._expandSongImage&&window._expandSongImage(this.src)" style="width:100%;max-width:600px;height:auto;border-radius:16px;border:3px solid #DDD6FE;box-shadow:0 6px 24px rgba(124,58,237,0.2);cursor:pointer;transition:transform 0.2s;" onmouseover="this.style.transform=&quot;scale(1.02)&quot;" onmouseout="this.style.transform=&quot;scale(1)&quot;" /></div>';
-        }
+      container.innerHTML = '';
+      if (data && data.success && data.spec && typeof window.renderNb2Template === 'function') {
+        var host = document.createElement('div');
+        container.appendChild(host);
+        window.renderNb2Template(host, data.spec);
       } else {
-        widgetArea.innerHTML = '<div style="padding:12px;text-align:center;color:#DC2626;font-size:0.85rem;">修正失敗: ' + (data.error || '再度お試しください') + '</div>';
+        var p = document.createElement('p');
+        p.style.cssText = 'padding:12px;font-size:0.85rem;color:#92400E;background:#FEF3C7;border-radius:12px;';
+        p.textContent = 'さわってまなぼう: ' + (tactile || 'やってみよう');
+        container.appendChild(p);
       }
     })
-    .catch(function(err) {
-      if (widgetArea) widgetArea.innerHTML = '<div style="padding:12px;text-align:center;color:#DC2626;font-size:0.85rem;">通信エラー: ' + err.message + '</div>';
+    .catch(function() {
+      container.innerHTML = '';
+      var p = document.createElement('p');
+      p.style.cssText = 'padding:12px;font-size:0.85rem;color:#92400E;background:#FEF3C7;border-radius:12px;';
+      p.textContent = 'さわってまなぼう: ' + (tactile || 'やってみよう');
+      container.appendChild(p);
     });
   }
 
@@ -16848,6 +16602,7 @@ app.get('/guide/:curriculumId', async (c) => {
   // 初期化: チェックインから開始
   showMoodCheckin();
   </script>
+  <script src="/static/nb2-template.js?v=2"></script>
 </body>
 </html>`)
   } catch (error: any) {
@@ -17273,6 +17028,7 @@ app.get('/landing', (c) => {
               '/static/phase3-demo-data.js',
               '/static/phase3.js',
               '/static/math-interactive.js',
+              '/static/nb2-template.js?v=2',
               '/static/app.js'
             ]
             
@@ -30206,6 +29962,92 @@ Requirements:
 // gemini-3.1-flash-image-preview で問題内容に応じた
 // インタラクティブHTML/SVGウィジェットのコード+説明画像を生成
 // ========================================
+// ========================================
+// NB2 テンプレート方式の教材データ生成API
+// AI は JSON のデータ（項目・分類先・順序・対応・ヒント・気づき）だけを返す。
+// HTML / JavaScript は一切受け取らず、表示はクライアントの固定テンプレートが行う。
+// 出力は validateNb2Spec で型・長さ・日本語・答え混入を検査し、
+// 失敗した場合は検査エラーを添えて最大3回まで作り直す。
+// ========================================
+app.post('/api/ai/nb2-template', async (c) => {
+  const startTime = Date.now()
+  const body: any = await c.req.json().catch(() => ({}))
+  const env = c.env as any
+  const geminiApiKey = env?.GEMINI_API_KEY
+  if (!geminiApiKey) return c.json({ success: false, error: 'GEMINI_API_KEY not configured' })
+
+  const requested: Nb2TemplateType | undefined = NB2_TEMPLATE_TYPES.includes(body.template_type)
+    ? body.template_type
+    : undefined
+  const forbidden = String(body.forbidden_answer || '')
+  const models = [GEMINI_MODEL_FALLBACK_PRIMARY, GEMINI_MODEL_FALLBACK]
+  let previousErrors: string[] = []
+  let lastErrors: string[] = []
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const prompt = buildNb2Prompt({
+      template_type: requested,
+      card_title: String(body.card_title || ''),
+      problem_text: String(body.problem_text || ''),
+      subject: String(body.subject || ''),
+      grade: String(body.grade || ''),
+      unit_name: String(body.unit_name || ''),
+      forbidden_answer: forbidden,
+      previous_errors: previousErrors,
+      edit_instruction: String(body.edit_instruction || ''),
+    })
+
+    let text = ''
+    for (const m of models) {
+      try {
+        const resp = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,
+          {
+            method: 'POST',
+            headers: { 'x-goog-api-key': geminiApiKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.5, maxOutputTokens: 2500, responseMimeType: 'application/json' },
+            }),
+          }
+        )
+        if (!resp.ok) continue
+        const data: any = await resp.json()
+        text = (data?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || '').join('')
+        if (text) break
+      } catch (_) { /* 次のモデルへ */ }
+    }
+
+    if (!text) {
+      lastErrors = ['AI の応答が取得できませんでした']
+      previousErrors = lastErrors
+      continue
+    }
+
+    const r = parseAndValidateNb2(text, requested, forbidden)
+    if (r.ok) {
+      return c.json({
+        success: true,
+        template_type: r.template_type,
+        spec: r.spec,
+        leak_checked: r.leak_checked,
+        attempts: attempt,
+        generation_time_ms: Date.now() - startTime,
+      })
+    }
+    lastErrors = r.errors
+    previousErrors = r.errors
+    console.warn(`[NB2 template] attempt ${attempt} 検証失敗:`, r.errors.slice(0, 3).join(' / '))
+  }
+
+  return c.json({
+    success: false,
+    error: '教材データを検証に通せませんでした',
+    details: lastErrors.slice(0, 5),
+    generation_time_ms: Date.now() - startTime,
+  })
+})
+
 app.post('/api/ai/generate-tactile-widget', async (c) => {
   const startTime = Date.now()
   const { card_id, card_title, problem_text, tactile_activity, subject, grade, unit_name, edit_instruction, forbidden_answer } = await c.req.json()

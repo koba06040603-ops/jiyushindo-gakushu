@@ -11,10 +11,18 @@
 - **正解の別表記**: 「大韓民国」の正解に「韓国」、「中華人民共和国」の正解に「中国」を受理します（全カード対象）。
   - 判定: `src/index.tsx` の `ALIAS_OK`（`aliasMatch`）と `public/static/app.js` の `ANSWER_ALIASES`（`aliasAccepted`）。
   - D1 は変更していません。
-- **画像生成モデル**: 画像生成のプライマリを `gemini-nano-banana-3`（Nano Banana 3、Stable）に変更。
-  - フォールバックは `gemini-3.1-flash-image`（GA 版）。
-  - 疎通確認（generateContent、HTTP 200、画像出力）は済み。日本語図版の品質比較は未実施です。
-  - 表示名（UI ラベル）は Nano Banana 3 に更新。音楽生成のペルソナ名は元の表記に戻しています。
+- **画像生成モデル（現状）**: 画像生成のコードはまだ `gemini-nano-banana-3` を使っています。
+  - 方針は gpt-image-2（ChatGPT）へ切り替えです。OpenAI API キーの受領後に切り替えます（未完了）。
+  - 図の文字は日本語のみにします。
+- **NB2 インタラクティブ教材（テンプレート方式）**:
+  - AI は HTML / JavaScript を書かず、教材の中身を JSON で返します（`src/nb2-templates.ts`）。
+  - 表示と操作は固定コード（`public/static/nb2-template.js` の `window.renderNb2Template`）が行います。
+  - テンプレートは 3 種類（分類・並べ替え・対応づけ）。各テンプレートは 3 段階（①よそう→②やってみよう→③きづこう）で進みます。
+  - ヒントは 2 段階（答えは出さない）。操作前に予想を書かせます。
+  - 検証: 型・文字数・英字の語・重複・答えの語の混入（`findAnswerLeaks`）を機械的に検査し、失敗時は最大 3 回まで再生成します。
+  - API: `POST /api/ai/nb2-template`（認証必須）。成功時は `{success, template_type, spec, leak_checked}`。
+  - 生徒画面（`/guide/:curriculumId`）には再生成・修正・依頼の操作を出しません。教師・管理者のみ `renderNb2Result` 側の操作が出ます。
+  - 単体テスト: `tests/nb2-templates.test.ts`（16 件）。ブラウザ上の実機確認は未実施です。
 
 ## 🧩 段階式レッスンの比例対応（2026-11-20）**NEW**
 
